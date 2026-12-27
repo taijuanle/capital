@@ -14,6 +14,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 tests/oracle/.venv/
+tests/oracle/.rqalpha/
+tests/oracle/cases/
 
 # 前端
 node_modules/

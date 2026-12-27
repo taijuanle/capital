@@ -126,9 +126,9 @@ description: "股票回测模拟器第一版的任务清单"
 - [x] T060 [P] [US1] 实现 `frontend/src/components/trades/FillsTable.tsx`、`BlockedTable.tsx`、`RoundTripsTable.tsx`
 - [x] T061 [P] [US1] 实现 `frontend/src/components/charts/EquityChart.tsx`（策略、买入持有、仓位）和 KChart 的买卖标记
 - [x] T062 [US1] 实现 `frontend/src/pages/BacktestPage.tsx`：选股票、策略、区间、初始资金，运行后展示结果；并加入应用路由和导航 `frontend/src/App.tsx`
-- [ ] T063 [US1] 写对拍 `tests/oracle/test_vs_backtrader.py`：茅台、宁德时代用双均线和限价单策略，逐笔比较成交
-- [ ] T064 [US1] 写对拍 `tests/oracle/test_vs_rqalpha.py`：A 股费用、T+1 可卖数量、涨跌停阻挡；数据包不可用时只对拍费用函数（research.md R8）
-- [ ] T065 [US1] 写 `tests/oracle/REPORT.md`：列出每处差异及原因（SC-003）
+- [x] T063 [US1] 写对拍 `tests/oracle/test_vs_backtrader.py`：茅台、宁德时代用双均线和限价单策略，逐笔比较成交
+- [x] T064 [US1] 写对拍 `tests/oracle/test_vs_rqalpha.py`：A 股费用、T+1 可卖数量、涨跌停阻挡；数据包不可用时只对拍费用函数（research.md R8）
+- [x] T065 [US1] 写 `tests/oracle/REPORT.md`：列出每处差异及原因（SC-003）
 
 **Checkpoint**: quickstart.md 第 2 节全部通过；US1 可以单独演示
 

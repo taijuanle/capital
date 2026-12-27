@@ -56,6 +56,27 @@ class MarketRules:
     def price_limits(self, board: str, is_st: bool, preclose: Decimal, day: date) -> PriceLimits:
         return NO_LIMITS
 
+    def bar_limits(
+        self,
+        board: str,
+        is_st: bool,
+        preclose: Decimal,
+        day: date,
+        high: Decimal,
+        low: Decimal,
+    ) -> PriceLimits:
+        """当天实际适用的涨跌停价。
+
+        当天最高价高于涨停价或最低价低于跌停价，说明交易所这天没有设涨跌幅（例如上市首日、
+        股改复牌首日），按不设处理。这类安排在开盘前就已公布，不算用到未来信息。
+        """
+        lim = self.price_limits(board, is_st, preclose, day)
+        if lim.up is not None and high > lim.up:
+            return NO_LIMITS
+        if lim.down is not None and low < lim.down:
+            return NO_LIMITS
+        return lim
+
     def buy_quantity(self, raw_quantity: int) -> int:
         """向下取整到一手。"""
         return max(0, raw_quantity) // self.lot_size * self.lot_size

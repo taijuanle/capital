@@ -60,6 +60,19 @@ def test_moutai_one_price_limit_down_2018_10_29(cn, fixture_data):
     assert cn.is_one_price_limit_down(bar, lim)
 
 
+def test_no_limits_when_prices_traded_beyond_them(cn):
+    # 茅台 2006-05-25 股改复牌首日：前收 44.97，按 10% 算跌停 40.47，当天最低 38.10
+    day = date(2006, 5, 25)
+    lim = cn.bar_limits("MAIN", False, D("44.97"), day, D("47.00"), D("38.10"))
+    assert lim.up is None and lim.down is None
+    # 宁德时代 2018-06-11 上市首日：前收（发行价）25.14，按 10% 算涨停 27.65，当天最高 36.20
+    lim = cn.bar_limits("CHINEXT", False, D("25.14"), date(2018, 6, 11), D("36.20"), D("30.17"))
+    assert lim.up is None
+    # 普通交易日照常
+    lim = cn.bar_limits("MAIN", False, D("16.55"), date(2024, 1, 2), D("18.21"), D("16.00"))
+    assert lim.up == D("18.21")
+
+
 def test_index_has_no_limits(cn):
     assert cn.price_limits("INDEX", False, D("3000"), date(2024, 1, 2)).up is None
 

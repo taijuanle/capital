@@ -58,8 +58,11 @@ uv run pytest tests/integration/test_buy_hold.py tests/lookahead -q
 - 对拍：
 
   ```powershell
+  uv run python tests/oracle/export_cases.py
   cd tests/oracle; uv run pytest -q; cd ../..
   ```
+
+  RQAlpha 的涨跌停价和 T+1 对拍需要先下载数据包，见 `tests/oracle/README.md`；没有数据包时只对拍费用。
 
   对拍报告写在 `tests/oracle/REPORT.md`：逐笔一致，或每处差异都有解释（SC-003）。
 

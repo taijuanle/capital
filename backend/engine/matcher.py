@@ -132,7 +132,7 @@ def _price_for(order: Order, bar: Bar, slip: Decimal, tick: Decimal):
 def _limits(bar: Bar, ctx: MatchContext) -> PriceLimits:
     if bar.preclose is None:
         return PriceLimits(None, None)
-    return ctx.rules.price_limits(ctx.board, bar.is_st, bar.preclose, bar.date)
+    return ctx.rules.bar_limits(ctx.board, bar.is_st, bar.preclose, bar.date, bar.high, bar.low)
 
 
 def _fees(ctx: MatchContext, side: Side, price: Decimal, qty: int, day: date) -> FeeBreakdown:
