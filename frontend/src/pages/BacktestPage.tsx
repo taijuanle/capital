@@ -267,7 +267,7 @@ export function BacktestPage() {
   const strategies = useQuery({ queryKey: ["strategies"], queryFn: api.strategies })
 
   const [symbol, setSymbol] = useState("600519.SH")
-  const [strategyId, setStrategyId] = useState("builtin.buy_hold")
+  const [strategyId, setStrategyId] = useState(search.get("strategy") ?? "builtin.buy_hold")
   const [params, setParams] = useState<Record<string, string>>({})
   const [start, setStart] = useState("")
   const [end, setEnd] = useState("")

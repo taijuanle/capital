@@ -22,9 +22,9 @@
 |---|---|
 | `GET /api/strategies` | 全部策略：内置、模板、用户 `[{id, name, origin, market_scope, params}]` |
 | `GET /api/strategies/{id}` | 策略定义全文，含 guide |
-| `POST /api/strategies` | 保存用户规则；body 为策略定义。校验失败返回 400；“只会买不会卖”时返回 409，前端确认后带 `confirm_no_exit=true` 再次提交 |
-| `PUT /api/strategies/{id}` | 修改用户规则，版本号加 1 |
-| `DELETE /api/strategies/{id}` | 删除用户规则；内置策略和模板不能删除 |
+| `POST /api/strategies` | 保存用户规则，返回 201 和策略摘要；body 为策略定义，id、origin、version 由后端填写（id 为 `user.` 开头）。校验失败返回 400 `INVALID_STRATEGY`；“只会买不会卖”时返回 409 `NO_EXIT`（带 `warnings`），前端确认后带查询参数 `confirm_no_exit=true` 再次提交 |
+| `PUT /api/strategies/{id}` | 修改用户规则，版本号加 1；校验和确认流程同 POST |
+| `DELETE /api/strategies/{id}` | 删除用户规则，返回 204；已有的运行记录保存了规则快照，不受影响。内置策略和模板修改或删除时返回 403 `READ_ONLY` |
 | `GET /api/indicators` | 指标库：`[{name, label, params, markets, explanation}]` |
 
 ## 回测

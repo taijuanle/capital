@@ -255,11 +255,11 @@ description: "股票回测模拟器第一版的任务清单"
 
 **Independent Test**: 复制“我的方法”，把卖出第一档改为 50%，保存后能在回测页选到并运行。
 
-- [ ] T106 [P] [US7] 写 `tests/unit/test_strategy_validation.py`：contracts/strategy-definition.md“校验规则”的每一条
-- [ ] T107 [P] [US7] 写 `tests/contract/test_strategies_api.py`：POST、PUT、DELETE 和 409 确认流程；内置策略不能删除
-- [ ] T108 [US7] 实现 `backend/strategies/validation.py` 和 `backend/storage/strategies.py`（表 `user_strategies`，data-model.md StrategyDefinition.version、StrategyDefinition.origin）
-- [ ] T109 [US7] 在 `backend/api/routers/strategies.py` 加入 POST、PUT、DELETE 和 `GET /api/indicators`
-- [ ] T110 [US7] 实现 `frontend/src/pages/RulesPage.tsx`：按部件分栏（环境、建仓、加仓、卖出、回落止盈、止损、底仓、下单方式、资金计划），条件下拉框来自指标库；支持从模板复制
+- [x] T106 [P] [US7] 写 `tests/unit/test_strategy_validation.py`：contracts/strategy-definition.md“校验规则”的每一条
+- [x] T107 [P] [US7] 写 `tests/contract/test_strategies_api.py`：POST、PUT、DELETE 和 409 确认流程；内置策略不能删除
+- [x] T108 [US7] 实现 `backend/strategies/validation.py` 和 `backend/storage/strategies.py`（表 `user_strategies`，data-model.md StrategyDefinition.version、StrategyDefinition.origin）
+- [x] T109 [US7] 在 `backend/api/routers/strategies.py` 加入 POST、PUT、DELETE 和 `GET /api/indicators`
+- [x] T110 [US7] 实现 `frontend/src/pages/RulesPage.tsx`：按部件分栏（环境、建仓、加仓、卖出、回落止盈、止损、底仓、下单方式、资金计划），条件下拉框来自指标库；支持从模板复制
 
 **Checkpoint**: quickstart.md 第 5 节 US7 一行通过
 

@@ -89,6 +89,27 @@ export interface StrategyDetail {
   guide: StrategyGuide
 }
 
+export interface IndicatorParam {
+  name: string
+  label: string
+  type: "int" | "float" | "percent" | "choice"
+  default: number | string
+  min: number | null
+  max: number | null
+  choices: string[]
+}
+
+export interface Indicator {
+  name: string
+  label: string
+  explanation: string
+  params: IndicatorParam[]
+  markets: "ALL" | "CN"
+  /** state 只有当天一个值，不能用上穿、下穿 */
+  kind: "series" | "state"
+  unit: string
+}
+
 export interface Metric {
   key: string
   label: string
@@ -285,6 +306,7 @@ async function request<T>(path: string, init?: RequestInit) {
     const { code, message, ...detail } = body?.error ?? {}
     throw new ApiError(res.status, code ?? "HTTP_ERROR", message ?? res.statusText, detail)
   }
+  if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }
 
@@ -301,9 +323,9 @@ function get<T>(path: string, params?: Record<string, string | number | undefine
   return request<T>(`${path}${qs ? `?${qs}` : ""}`)
 }
 
-function post<T>(path: string, body: unknown) {
+function post<T>(path: string, body: unknown, method: "POST" | "PUT" = "POST") {
   return request<T>(path, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   })
@@ -475,6 +497,16 @@ export const api = {
     get<Bar[]>(`/stocks/${encodeURIComponent(symbol)}/bars`, { ...q }),
   strategies: () => get<StrategySummary[]>("/strategies"),
   strategy: (id: string) => get<StrategyDetail>(`/strategies/${encodeURIComponent(id)}`),
+  indicators: () => get<Indicator[]>("/indicators"),
+  /** id 为空时新建；“只会买不会卖”时返回 409 NO_EXIT，用户确认后带 confirm 再提交 */
+  saveStrategy: (id: string | null, definition: unknown, confirm = false) => {
+    const qs = confirm ? "?confirm_no_exit=true" : ""
+    return id
+      ? post<StrategySummary>(`/strategies/${encodeURIComponent(id)}${qs}`, definition, "PUT")
+      : post<StrategySummary>(`/strategies${qs}`, definition)
+  },
+  deleteStrategy: (id: string) =>
+    request<void>(`/strategies/${encodeURIComponent(id)}`, { method: "DELETE" }),
   backtest: (body: BacktestRequest) => post<Run>("/backtests", body),
   run: (id: string) => get<Run>(`/runs/${encodeURIComponent(id)}`),
   compareExits: (body: CompareRequest & { exit_variants?: string[] }) =>

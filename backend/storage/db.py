@@ -64,6 +64,16 @@ SCHEMA = [
         verify_note VARCHAR
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS user_strategies (
+        id VARCHAR PRIMARY KEY,
+        name VARCHAR NOT NULL,
+        version INTEGER NOT NULL,
+        definition JSON NOT NULL,
+        created_at TIMESTAMP NOT NULL,
+        updated_at TIMESTAMP NOT NULL
+    )
+    """,
 ]
 
 

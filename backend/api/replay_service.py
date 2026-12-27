@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from backend.analysis.compare import compare_row
 from backend.analysis.reference import LOOKBACK, reference
+from backend.api import strategy_source
 from backend.api.backtest_service import (
     BacktestRequest,
     build,
@@ -37,7 +38,6 @@ from backend.engine.objects import OrderIntent, QuantitySpec
 from backend.storage.replays import ACTIVE, FINISHED, ReplaySession, ReplayStore
 from backend.storage.runs import RunStore
 from backend.storage.serialize import blocked_rows, fill_rows, money, order_rows, price
-from backend.strategies import catalog
 from backend.strategies.manual import ManualSource
 
 HISTORY_BARS = 250  # 起点之前给看的日线根数
@@ -285,7 +285,7 @@ def create(
 
     compare_id = compare_strategy_id or DEFAULT_COMPARE
     try:
-        raw = catalog.get_raw(compare_id)
+        raw = strategy_source.get_raw(compare_id)
     except KeyError as e:
         raise ApiError(404, "UNKNOWN_STRATEGY", f"没有策略 {compare_id}") from e
     resolve_for(raw, None, stock)

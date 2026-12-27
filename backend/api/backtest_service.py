@@ -16,6 +16,7 @@ from backend import __version__
 from backend.analysis import metrics as metrics_mod
 from backend.analysis.diagnostics import PriceSeries, diagnose
 from backend.analysis.roundtrips import build_round_trips
+from backend.api import strategy_source
 from backend.api.errors import ApiError
 from backend.config import AppConfig, StockConfig
 from backend.data.repository import Repository, SymbolData
@@ -24,7 +25,6 @@ from backend.market.cn import CNRules
 from backend.market.us import USRules
 from backend.storage.runs import RunRecord, RunStore
 from backend.storage.serialize import build_result
-from backend.strategies import catalog
 from backend.strategies.definition import StrategyDefinition, StrategyError, resolve, warnings
 from backend.strategies.indicators import REGISTRY
 from backend.strategies.rule_strategy import RuleStrategy, fund_plan_of
@@ -129,7 +129,7 @@ def prepare(
     stock = stock_of(cfg, repo, req.symbol)
     if raw is None:
         try:
-            raw = catalog.get_raw(req.strategy_id)
+            raw = strategy_source.get_raw(req.strategy_id)
         except KeyError as e:
             raise ApiError(404, "UNKNOWN_STRATEGY", f"没有策略 {req.strategy_id}") from e
     definition = resolve_for(raw, req.params, stock)

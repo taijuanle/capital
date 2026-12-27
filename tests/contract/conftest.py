@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.api import deps
+from backend.api import deps, strategy_source
 from backend.api.main import app
 from backend.data.clean import CleanResult
 from backend.data.raw_store import RawStore
@@ -13,6 +13,7 @@ from backend.storage.checks import CheckStore
 from backend.storage.db import Database
 from backend.storage.replays import ReplayStore
 from backend.storage.runs import RunStore
+from backend.storage.strategies import UserStrategyStore
 from tests.conftest import FIXTURES
 
 
@@ -50,6 +51,8 @@ def client(tmp_path):
     app.dependency_overrides[deps.replay_store] = lambda: ReplayStore(db)
     app.dependency_overrides[deps.check_store] = lambda: CheckStore(db)
     app.dependency_overrides[deps.raw_store] = lambda: RawStore(tmp_path / "raw")
+    strategy_source.use_store(UserStrategyStore(db))
     yield TestClient(app)
     app.dependency_overrides.clear()
+    strategy_source.use_store(None)
     db.close()
