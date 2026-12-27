@@ -299,11 +299,12 @@ date、close、cash、quantity、market_value、equity、position_pct、buy_hold
 | 字段 | 说明 |
 |---|---|
 | session_id | |
-| symbol, start_date, current_date, end_date | |
+| symbol, start_date, current_date, end_date | 表中 current_date 列名为 `today_date`（current_date 是 SQL 保留字）；end_date 为数据最后一天，不返回给前端 |
 | blind | 是否盲测 |
 | compare_strategy_id | 结束后用于对比的策略 |
+| initial_cash, seed | 初始资金；随机起点的种子（固定起点时为空） |
 | status | `ACTIVE`、`FINISHED` |
-| orders | 用户下过的全部订单（重放时可按原顺序重算，用于复现） |
+| orders | 列名 `events`：用户的每一次下单和撤单及当天日期，按发生顺序保存；服务重启后从起点重新推进并按原顺序重放，得到完全相同的会话 |
 | journal | `[{date, text}]` 交易日记 |
 | run_id | 结束后生成的运行记录 |
 

@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils"
 interface Props {
   strategy: Metric[]
   buyHold: Metric[]
+  /** 第一栏的名称，重放时为“我的操作” */
+  label?: string
 }
 
 const SIGNED = new Set(["total_return", "cagr", "vs_buy_hold"])
@@ -12,7 +14,7 @@ const SIGNED = new Set(["total_return", "cagr", "vs_buy_hold"])
 /**
  * 策略与买入持有逐项对照。资金曲线类指标两边都有；交易类指标只属于策略，买入持有一栏留空。
  */
-export function MetricCards({ strategy, buyHold }: Props) {
+export function MetricCards({ strategy, buyHold, label = "策略" }: Props) {
   const bh = new Map(buyHold.map((m) => [m.key, m]))
   return (
     <table className="w-full border-collapse text-sm">
@@ -21,7 +23,7 @@ export function MetricCards({ strategy, buyHold }: Props) {
           <th className="py-2 pr-4 font-normal">指标</th>
           <th className="py-2 pr-4 text-right font-normal">
             <span className="mr-1.5 inline-block size-2 rounded-full bg-strategy" />
-            策略
+            {label}
           </th>
           <th className="py-2 pr-4 text-right font-normal">
             <span className="mr-1.5 inline-block size-2 rounded-full bg-buyhold" />

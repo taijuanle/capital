@@ -27,6 +27,24 @@ SCHEMA = [
         parent_id VARCHAR
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS replay_sessions (
+        session_id VARCHAR PRIMARY KEY,
+        created_at TIMESTAMP NOT NULL,
+        symbol VARCHAR NOT NULL,
+        start_date DATE NOT NULL,
+        today_date DATE NOT NULL,
+        end_date DATE NOT NULL,
+        blind BOOLEAN NOT NULL,
+        compare_strategy_id VARCHAR NOT NULL,
+        initial_cash VARCHAR NOT NULL,
+        seed BIGINT,
+        status VARCHAR NOT NULL,
+        events JSON NOT NULL,
+        journal JSON NOT NULL,
+        run_id VARCHAR
+    )
+    """,
 ]
 
 

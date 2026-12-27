@@ -4,18 +4,20 @@ from fastapi.responses import JSONResponse
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, message: str):
+    def __init__(self, status: int, code: str, message: str, extra: dict | None = None):
         self.status = status
         self.code = code
         self.message = message
+        self.extra = extra or {}
 
 
-def _body(status: int, code: str, message: str) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
+def _body(status: int, code: str, message: str, extra: dict | None = None) -> JSONResponse:
+    error = {"code": code, "message": message} | (extra or {})
+    return JSONResponse(status_code=status, content={"error": error})
 
 
 async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
-    return _body(exc.status, exc.code, exc.message)
+    return _body(exc.status, exc.code, exc.message, exc.extra)
 
 
 async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:

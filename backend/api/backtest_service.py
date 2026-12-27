@@ -68,7 +68,7 @@ def new_run_id() -> str:
     return datetime.now().strftime("R%Y%m%d-%H%M%S-") + secrets.token_hex(3)
 
 
-def _rules(cfg: AppConfig, market: str):
+def rules_for(cfg: AppConfig, market: str):
     return CNRules(cfg.markets["CN"]) if market == "CN" else USRules(cfg.markets["US"])
 
 
@@ -170,7 +170,7 @@ def run_engine(
     engine = Engine(
         settings,
         s.data,
-        _rules(cfg, s.stock.market),
+        rules_for(cfg, s.stock.market),
         cfg.fees,
         source or RuleStrategy(s.definition),
         benchmark=s.benchmark,

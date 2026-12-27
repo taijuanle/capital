@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 
 from backend import __version__
 from backend.api.errors import ApiError, api_error_handler, validation_error_handler
-from backend.api.routers import backtests, compare, data, strategies
+from backend.api.routers import backtests, compare, data, replay, strategies
 
 app = FastAPI(title="股票回测模拟器", version=__version__)
 app.add_exception_handler(ApiError, api_error_handler)
@@ -14,6 +14,7 @@ app.include_router(data.router)
 app.include_router(strategies.router)
 app.include_router(backtests.router)
 app.include_router(compare.router)
+app.include_router(replay.router)
 
 
 @app.get("/api/health")

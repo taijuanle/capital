@@ -4,6 +4,7 @@ from backend.config import AppConfig, get_config
 from backend.data.paths import DB_PATH
 from backend.data.repository import Repository
 from backend.storage.db import Database
+from backend.storage.replays import ReplayStore
 from backend.storage.runs import RunStore
 
 
@@ -23,3 +24,7 @@ def database() -> Database:
 
 def run_store() -> RunStore:
     return RunStore(database())
+
+
+def replay_store() -> ReplayStore:
+    return ReplayStore(database())

@@ -26,10 +26,13 @@ export interface Bar {
 export class ApiError extends Error {
   code: string
   status: number
-  constructor(status: number, code: string, message: string) {
+  /** error 里除 code、message 以外的内容，例如亏损卖出时的 reference */
+  detail: Record<string, unknown>
+  constructor(status: number, code: string, message: string, detail: Record<string, unknown> = {}) {
     super(message)
     this.status = status
     this.code = code
+    this.detail = detail
   }
 }
 
@@ -250,10 +253,14 @@ async function request<T>(path: string, init?: RequestInit) {
   const res = await fetch(`/api${path}`, init)
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    const err = body?.error
-    throw new ApiError(res.status, err?.code ?? "HTTP_ERROR", err?.message ?? res.statusText)
+    const { code, message, ...detail } = body?.error ?? {}
+    throw new ApiError(res.status, code ?? "HTTP_ERROR", message ?? res.statusText, detail)
   }
   return (await res.json()) as T
+}
+
+function del<T>(path: string) {
+  return request<T>(path, { method: "DELETE" })
 }
 
 function get<T>(path: string, params?: Record<string, string | number | undefined>) {
@@ -271,6 +278,155 @@ function post<T>(path: string, body: unknown) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   })
+}
+
+/** 重放里的日期：t 为第几天（起点为第 1 天，之前的历史为 0 和负数）；盲测时 date 为 null */
+export interface ReplayDay {
+  t: number
+  date: string | null
+}
+
+export type ReplayBar = Omit<Bar, "date"> & ReplayDay
+
+export interface QuantityInput {
+  kind: "SHARES" | "AMOUNT" | "TARGET_PERCENT" | "POSITION_PERCENT"
+  value: string
+}
+
+export interface ReplayOrderInput {
+  side: "BUY" | "SELL"
+  order_type: "MARKET_OPEN" | "LIMIT"
+  quantity: QuantityInput
+  limit_price?: string
+  valid_days?: number
+  reason?: string
+  confirm_loss?: boolean
+}
+
+export interface ReplayOrderRow {
+  order_id: string
+  created_on: string | null
+  created_t: number
+  side: "BUY" | "SELL"
+  order_type: "MARKET_OPEN" | "LIMIT" | "STOP" | "TAKE_PROFIT"
+  quantity: { kind: QuantityInput["kind"]; value: string }
+  limit_price: string | null
+  valid_days: number
+  status: "SUBMITTED" | "ACTIVE" | "FILLED" | "CANCELLED" | "EXPIRED" | "REJECTED"
+  reason: string
+  filled_quantity: number
+}
+
+export type ReplayFillRow = Omit<FillRow, "date"> & { date: string | null; t: number }
+export type ReplayBlockedRow = Omit<BlockedRow, "date"> & { date: string | null; t: number }
+
+export interface ReplayAccount {
+  cash: string
+  quantity: number
+  sellable: number
+  avg_cost: string | null
+  close: string
+  market_value: string
+  equity: string
+  position_pct: number
+  initial_cash: string
+  pnl: string
+  pnl_pct: number
+  buy_hold_equity: string | null
+  buy_hold_pct: number | null
+}
+
+export interface JournalRow {
+  date: string | null
+  t: number
+  text: string
+}
+
+export interface ReplayState {
+  session_id: string
+  status: "ACTIVE" | "FINISHED"
+  blind: boolean
+  symbol: string | null
+  name: string | null
+  market: Market
+  currency: string
+  lot_size: number
+  start: ReplayDay
+  today: ReplayDay
+  at_end: boolean
+  seed: number | null
+  compare_strategy_id: string
+  run_id: string | null
+  account: ReplayAccount
+  orders: ReplayOrderRow[]
+  fills: ReplayFillRow[]
+  blocked: ReplayBlockedRow[]
+  journal: JournalRow[]
+  /** 只有创建和查询时返回；推进时只返回新增的日线 */
+  bars?: ReplayBar[]
+}
+
+export interface HorizonStats {
+  count: number
+  median: number | null
+  best: number | null
+  worst: number | null
+  up_share: number | null
+}
+
+export interface LossReference {
+  current_drawdown: number
+  level: number
+  lookback_days: number
+  similar_drawdowns: number
+  after_120d: HorizonStats
+  after_250d: HorizonStats
+  episodes: (ReplayDay & {
+    drawdown: number
+    after_120d: number | null
+    after_250d: number | null
+  })[]
+  data_until: ReplayDay | null
+  explanation: string
+}
+
+export interface ReplayFinish {
+  run_id: string
+  rows: CompareRow[]
+  skipped: string[]
+  metrics: { strategy: Metric[]; buy_hold: Metric[] }
+  diagnostics: Diagnostics
+  reveal: { symbol: string; name: string; start: string; end: string }
+  journal: { date: string; text: string }[]
+}
+
+export interface ReplayAdvance {
+  bars: ReplayBar[]
+  fills: ReplayFillRow[]
+  blocked: ReplayBlockedRow[]
+  state: ReplayState
+  finish?: ReplayFinish
+}
+
+export interface ReplaySummary {
+  session_id: string
+  created_at: string
+  status: "ACTIVE" | "FINISHED"
+  blind: boolean
+  symbol: string | null
+  start: string | null
+  today: string | null
+  run_id: string | null
+}
+
+export interface ReplayCreate {
+  symbol?: string
+  start?: string
+  random: boolean
+  blind: boolean
+  compare_strategy_id?: string
+  initial_cash?: string
+  seed?: number
 }
 
 export interface BarsQuery {
@@ -293,4 +449,16 @@ export const api = {
     post<CompareResult>("/compare/exits", body),
   compareTiers: (body: CompareRequest & { tiers?: number[] }) =>
     post<CompareResult>("/compare/tiers", body),
+  replays: () => get<ReplaySummary[]>("/replays"),
+  createReplay: (body: ReplayCreate) => post<ReplayState>("/replays", body),
+  replay: (id: string) => get<ReplayState>(`/replays/${id}`),
+  replayOrder: (id: string, body: ReplayOrderInput) =>
+    post<{ order: ReplayOrderRow; state: ReplayState }>(`/replays/${id}/orders`, body),
+  replayCancel: (id: string, orderId: string) =>
+    del<ReplayState>(`/replays/${id}/orders/${orderId}`),
+  replayAdvance: (id: string, mode: "DAY" | "DAYS" | "UNTIL_FILL", n?: number) =>
+    post<ReplayAdvance>(`/replays/${id}/advance`, { mode, n }),
+  replayJournal: (id: string, text: string) =>
+    post<JournalRow[]>(`/replays/${id}/journal`, { text }),
+  replayFinish: (id: string) => post<ReplayFinish>(`/replays/${id}/finish`, {}),
 }

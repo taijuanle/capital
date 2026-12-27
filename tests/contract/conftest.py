@@ -9,6 +9,7 @@ from backend.api.main import app
 from backend.data.clean import CleanResult
 from backend.data.repository import Repository
 from backend.storage.db import Database
+from backend.storage.replays import ReplayStore
 from backend.storage.runs import RunStore
 from tests.conftest import FIXTURES
 
@@ -44,6 +45,7 @@ def client(tmp_path):
     db = Database(":memory:")
     app.dependency_overrides[deps.repository] = lambda: repo
     app.dependency_overrides[deps.run_store] = lambda: RunStore(db)
+    app.dependency_overrides[deps.replay_store] = lambda: ReplayStore(db)
     yield TestClient(app)
     app.dependency_overrides.clear()
     db.close()

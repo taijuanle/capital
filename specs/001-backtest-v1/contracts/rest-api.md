@@ -81,7 +81,8 @@
 
 | 方法与路径 | 说明 |
 |---|---|
-| `POST /api/replays` | `{symbol?, start?, random: bool, blind: bool, compare_strategy_id, initial_cash}`；random 为 true 时，以固定种子（返回给前端并保存）抽取起点 |
+| `GET /api/replays` | 最近的重放会话；盲测且未结束的不返回股票和日期 |
+| `POST /api/replays` | `{symbol?, start?, random: bool, blind: bool, compare_strategy_id, initial_cash, seed?}`；random 为 true 时，以固定种子（返回给前端并保存）抽取起点，起点前后至少各留 250 个交易日；random 且不给 symbol 时连股票一起抽。compare_strategy_id 默认“我的方法（组合）” |
 | `GET /api/replays/{id}` | 当前状态：today、截至 today 的日线、账户、挂单、成交、日记 |
 | `POST /api/replays/{id}/orders` | 下单，body 同 OrderIntent。卖出且会亏损时，返回 409 和 `reference`（历史参考），确认后带 `confirm_loss=true` 再提交 |
 | `DELETE /api/replays/{id}/orders/{order_id}` | 撤单 |
@@ -93,6 +94,12 @@
 
 - 重放的任何返回内容都不含 today 之后的日期。
 - 盲测时 symbol、name 和真实日期都不返回；日期改为“第 N 天”。
+- 每个日期都同时给出第几天 `t`（起点为第 1 天，起点前的历史为 0 和负数）；盲测时 `date` 为 null。
+- 日线用真实价（不复权），起点前给 250 根。
+- 只支持开盘价单和限价单；订单在下一个交易日生效，与回测相同。
+- 推进到数据最后一天时自动结束，返回里带 `finish`。
+
+错误码：`UNKNOWN_REPLAY`（404）、`REPLAY_FINISHED`（409）、`LOSS_SELL`（409，`error.reference` 为历史参考）、`ORDER_NOT_ACTIVE`（404）、`NO_OPEN_ORDERS`（400，推进到有成交为止但没有挂单）、`AT_END`（409）。
 
 ### 历史参考 `reference`
 
@@ -101,3 +108,8 @@
 | `similar_drawdowns` | 截至 today 以前，这只股票出现过的同等幅度下跌次数 |
 | `after_120d` / `after_250d` | 这些下跌之后 120、250 个交易日的涨跌分布（中位数、最好、最差） |
 | `data_until` | 计算所用数据的最后一天，必须早于 today |
+| `current_drawdown` / `level` | 今天相对一年内最高收盘价的回撤（用今天收盘价）；统计用的幅度，至少 5% |
+| `episodes` | 每一次同等下跌：日期、当时回撤、之后 120 和 250 天的涨跌 |
+| `explanation` | 白话总结 |
+
+“同等幅度下跌”：后复权收盘价相对此前 250 个交易日最高收盘价的回撤第一次达到 level 记一次，回撤收窄到 level 一半以下后才开始数下一次。

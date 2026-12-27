@@ -194,19 +194,19 @@ description: "股票回测模拟器第一版的任务清单"
 
 ### Tests for User Story 4
 
-- [ ] T086 [P] [US4] 写 `tests/integration/test_replay_no_future.py`：每次推进后，接口返回的所有日期 ≤ today；盲测时不返回股票代码、名称和真实日期
-- [ ] T087 [P] [US4] 写 `tests/integration/test_replay_equals_backtest.py`：把某次回测的订单意图按日期手动提交给重放，成交逐笔相同（FR-026）
-- [ ] T088 [P] [US4] 写 `tests/lookahead/test_replay_reference.py`：历史参考的 data_until 早于 today；删掉 today 以后的数据，参考内容不变
-- [ ] T089 [P] [US4] 写 `tests/contract/test_replays_api.py`：contracts/rest-api.md 中历史重放的全部接口
+- [x] T086 [P] [US4] 写 `tests/integration/test_replay_no_future.py`：每次推进后，接口返回的所有日期 ≤ today；盲测时不返回股票代码、名称和真实日期
+- [x] T087 [P] [US4] 写 `tests/integration/test_replay_equals_backtest.py`：把某次回测的订单意图按日期手动提交给重放，成交逐笔相同（FR-026）
+- [x] T088 [P] [US4] 写 `tests/lookahead/test_replay_reference.py`：历史参考的 data_until 早于 today；删掉 today 以后的数据，参考内容不变
+- [x] T089 [P] [US4] 写 `tests/contract/test_replays_api.py`：contracts/rest-api.md 中历史重放的全部接口
 
 ### Implementation for User Story 4
 
-- [ ] T090 [US4] 实现 `backend/strategies/manual.py`（ManualSource）和引擎的 `cancel(order_id)`
-- [ ] T091 [US4] 实现 `backend/analysis/reference.py`：同等幅度下跌的历史统计，只用 today 以前的数据
-- [ ] T092 [US4] 实现 `backend/storage/replays.py`：表 `replay_sessions`；随机起点使用固定种子并保存（data-model.md ReplaySession.status、ReplaySession.blind、ReplaySession.orders）
-- [ ] T093 [US4] 实现 `backend/api/routers/replay.py`：创建、查询、下单（亏损卖出返回 409 和 reference）、撤单、推进（DAY、DAYS、UNTIL_FILL）、日记、结束（生成运行记录、三方对比和诊断）
-- [ ] T094 [P] [US4] 实现 `frontend/src/components/replay/OrderPanel.tsx`（开盘价单、限价单、三种数量写法）和 `LossConfirmDialog.tsx`
-- [ ] T095 [US4] 实现 `frontend/src/pages/ReplayPage.tsx`：K 线逐根追加、推进按钮、账户与挂单、日记、盲测、结束后的三方对比与诊断
+- [x] T090 [US4] 实现 `backend/strategies/manual.py`（ManualSource）和引擎的 `cancel(order_id)`
+- [x] T091 [US4] 实现 `backend/analysis/reference.py`：同等幅度下跌的历史统计，只用 today 以前的数据
+- [x] T092 [US4] 实现 `backend/storage/replays.py`：表 `replay_sessions`；随机起点使用固定种子并保存（data-model.md ReplaySession.status、ReplaySession.blind、ReplaySession.orders）
+- [x] T093 [US4] 实现 `backend/api/routers/replay.py`：创建、查询、下单（亏损卖出返回 409 和 reference）、撤单、推进（DAY、DAYS、UNTIL_FILL）、日记、结束（生成运行记录、三方对比和诊断）
+- [x] T094 [P] [US4] 实现 `frontend/src/components/replay/OrderPanel.tsx`（开盘价单、限价单、三种数量写法）和 `LossConfirmDialog.tsx`
+- [x] T095 [US4] 实现 `frontend/src/pages/ReplayPage.tsx`：K 线逐根追加、推进按钮、账户与挂单、日记、盲测、结束后的三方对比与诊断
 
 **Checkpoint**: quickstart.md 第 4 节全部通过；推进一天 1 秒内刷新（SC-006）
 

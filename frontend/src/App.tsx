@@ -4,6 +4,7 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { cn } from "@/lib/utils"
 import { BacktestPage } from "@/pages/BacktestPage"
+import { ReplayPage } from "@/pages/ReplayPage"
 import { Step0Page } from "@/pages/Step0Page"
 
 const queryClient = new QueryClient({
@@ -12,7 +13,7 @@ const queryClient = new QueryClient({
 
 const NAV = [
   { to: "/backtest", label: "回测" },
-  { to: "/step0", label: "逐日看 K 线" },
+  { to: "/replay", label: "历史重放" },
 ]
 
 function Nav() {
@@ -49,6 +50,7 @@ function App() {
         <ErrorBoundary>
           <Routes>
             <Route path="/backtest" element={<BacktestPage />} />
+            <Route path="/replay" element={<ReplayPage />} />
             <Route path="/step0" element={<Step0Page />} />
             <Route path="*" element={<Navigate to="/backtest" replace />} />
           </Routes>

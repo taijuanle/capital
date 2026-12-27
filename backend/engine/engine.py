@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -116,6 +116,7 @@ class Engine:
         self.notes: list[str] = []
         self._order_seq = 0
         self._fill_seq = 0
+        self._last_ctx: DayContext | None = None
         self._list_pos = (
             data.index_of(settings.list_date) if settings.list_date is not None else None
         )
@@ -152,12 +153,21 @@ class Engine:
         self._match_day(bar)
         self._snapshot(bar)
         ctx = self._context(day, bar)
+        self._last_ctx = ctx
         self._notify(ctx, self.fills[n_fills:], self.blocked[n_blocked:])
         for intent in self.source.on_day_close(ctx):
             self.submit(intent, day)
         if self.finished and not self.fills:
             self.notes.append("没有触发任何交易")
         return True
+
+    def collect(self) -> list[Order]:
+        """收盘后再向决策来源要一次订单。历史重放里，用户在收盘后下的单靠它交给引擎。"""
+        ctx = self._last_ctx
+        if ctx is None:
+            return []
+        ctx = replace(ctx, open_orders=tuple(o for o in self.orders if o.is_active()))
+        return [self.submit(intent, ctx.today) for intent in self.source.on_day_close(ctx)]
 
     def run(self) -> RunResult:
         while self.step():
