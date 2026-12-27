@@ -277,8 +277,7 @@ class Engine:
         return ""
 
     def _apply_actions(self, day: date) -> None:
-        acts = self.data.actions_on(day)
-        for _, a in acts.iterrows():
+        for a in self.data.actions_on(day):
             q_before = self.account.quantity
             if q_before == 0:
                 continue
@@ -359,6 +358,7 @@ class Engine:
 
     def _execute(self, order: Order, bar: Bar, f: Filled) -> None:
         day = bar.date
+        cost_before = self.account.avg_cost()
         if order.side == Side.BUY:
             self.account.buy(day, f.quantity, f.price, f.fees.total)
         else:
@@ -383,6 +383,7 @@ class Engine:
                 cash_after=self.account.cash,
                 reason=order.reason,
                 tier=order.tier,
+                avg_cost_before=cost_before,
             )
         )
         if f.reduced:

@@ -52,6 +52,8 @@ class SymbolData:
             v = self._bars[["date"]].merge(valuation[["date", "pe_ttm", "pb_mrq"]], how="left")
             self._valuation = v.reset_index(drop=True)
         self._percentiles: dict[tuple[str, int, int], np.ndarray] = {}
+        self._rows: list[dict] | None = None
+        self._actions_by_day: dict[date, list[dict]] | None = None
 
     def valuation_percentile(self, field: str, window: int, min_samples: int) -> np.ndarray:
         """每天的估值在此前 window 个交易日（含当天）有效值里的分位。
@@ -90,15 +92,22 @@ class SymbolData:
         i = bisect.bisect_left(self._dates, day)
         return i if i < len(self._dates) and self._dates[i] == day else None
 
-    def bar(self, day: date) -> pd.Series | None:
+    def bar(self, day: date) -> dict | None:
         """撮合用：当天的日线。只由引擎在 day 当天调用。"""
         i = self.index_of(day)
-        return None if i is None else self._bars.iloc[i]
+        if i is None:
+            return None
+        if self._rows is None:
+            self._rows = self._bars.to_dict("records")
+        return self._rows[i]
 
-    def actions_on(self, day: date) -> pd.DataFrame:
-        if self._actions.empty:
-            return self._actions
-        return self._actions[self._actions["ex_date"] == day]
+    def actions_on(self, day: date) -> list[dict]:
+        if self._actions_by_day is None:
+            self._actions_by_day = {}
+            if not self._actions.empty:
+                for a in self._actions.to_dict("records"):
+                    self._actions_by_day.setdefault(a["ex_date"], []).append(a)
+        return self._actions_by_day.get(day, [])
 
     def view_at(self, day: date) -> HistoryView:
         """截至 day（含）的视图；day 不是交易日时取之前最近的交易日。"""

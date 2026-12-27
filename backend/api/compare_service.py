@@ -1,0 +1,174 @@
+"""对比任务：每一行是一次完整回测，存为 COMPARE_ITEM；整个对比存一条 COMPARE 总记录。"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from backend.analysis.compare import (
+    BIAS_WARNING,
+    DEFAULT_EXITS,
+    EXIT_VARIANTS,
+    compare_row,
+    exit_variant_raw,
+    tier_label,
+    tier_variant_raw,
+    without_sells,
+)
+from backend.api.backtest_service import (
+    BacktestRequest,
+    Setup,
+    execute,
+    new_run_id,
+    prepare,
+    record_of,
+    resolve_for,
+    run_engine,
+)
+from backend.api.errors import ApiError
+from backend.config import AppConfig
+from backend.data.repository import Repository
+from backend.storage.runs import RunStore
+from backend.strategies.fixed_buys import FixedBuys, buy_schedule
+
+
+def _save_parent(
+    s: Setup,
+    cfg: AppConfig,
+    repo: Repository,
+    store: RunStore | None,
+    parent_id: str,
+    out: dict,
+    request: dict,
+) -> None:
+    if store is None:
+        return
+    rec = record_of(s, cfg, repo, out, kind="COMPARE", extra_request=request)
+    store.save(replace(rec, run_id=parent_id))
+
+
+def _item(
+    s: Setup,
+    cfg: AppConfig,
+    repo: Repository,
+    store: RunStore | None,
+    parent_id: str,
+    request: dict,
+    source=None,
+    use_fund_plan: bool = True,
+) -> tuple[str, dict]:
+    run_id, result, _ = execute(
+        s,
+        cfg,
+        repo,
+        store,
+        source,
+        use_fund_plan=use_fund_plan,
+        kind="COMPARE_ITEM",
+        parent_id=parent_id,
+        extra_request=request,
+    )
+    return run_id, result
+
+
+def compare_exits(
+    req: BacktestRequest,
+    variants: list[str] | None,
+    cfg: AppConfig,
+    repo: Repository,
+    store: RunStore | None,
+) -> dict:
+    """买入规则固定，只换卖出规则。先跑一遍不卖出的版本，把它的买单照抄给每种卖出规则。"""
+    s = prepare(req, cfg, repo)
+    ids = list(variants or DEFAULT_EXITS)
+    unknown = [v for v in ids if v not in EXIT_VARIANTS]
+    if unknown:
+        raise ApiError(400, "BAD_REQUEST", f"没有这些卖出规则：{'、'.join(unknown)}")
+
+    hold_raw = without_sells(s.raw)
+    _, base = run_engine(
+        s.with_definition(hold_raw, resolve_for(hold_raw, req.params, s.stock)), cfg
+    )
+    if not base.snapshots:
+        raise ApiError(400, "NO_DATA_IN_RANGE", "所选区间内没有行情数据")
+    at_start, by_day = buy_schedule(base.orders, base.snapshots[0].date)
+
+    parent_id = new_run_id()
+    rows, skipped = [], []
+    for vid in ids:
+        v = EXIT_VARIANTS[vid]
+        if v.markets == "CN" and s.stock.market != "CN":
+            skipped.append(f"{v.label}：美股没有估值数据")
+            continue
+        if vid == "own" and not s.definition.sells:
+            skipped.append(f"{v.label}：这个策略没有卖出规则，和“一直不卖”相同")
+            continue
+        raw = exit_variant_raw(s.raw, v, s.stock.market)
+        sv = s.with_definition(raw, resolve_for(raw, req.params, s.stock))
+        run_id, result = _item(
+            sv,
+            cfg,
+            repo,
+            store,
+            parent_id,
+            {"compare": "exits", "variant": vid},
+            FixedBuys(sv.definition, at_start, by_day),
+            use_fund_plan=False,
+        )
+        rows.append(compare_row(run_id, v.label, result, {"variant": vid}))
+    n = len(at_start) + sum(len(x) for x in by_day.values())
+    out = {
+        "parent_run_id": parent_id,
+        "rows": rows,
+        "bias_warning": BIAS_WARNING,
+        "skipped": skipped,
+        "fixed_buys": n,
+        "note": (
+            f"每种卖出规则都照抄同样的 {n} 笔买入（按这个策略一直不卖时会买的日期和股数），"
+            "差别只来自卖出。某种规则提前卖空后，要等下一笔照抄的买入才会再持有。"
+        ),
+    }
+    _save_parent(s, cfg, repo, store, parent_id, out, {"compare": "exits", "variants": ids})
+    return out
+
+
+def compare_tiers(
+    req: BacktestRequest,
+    tiers: list[int],
+    cfg: AppConfig,
+    repo: Repository,
+    store: RunStore | None,
+) -> dict:
+    """同一个策略，资金分成不同档数，每档等额，其他不变。"""
+    s = prepare(req, cfg, repo)
+    fp = s.definition.fund_plan
+    if fp is None or s.definition.sizing.kind != "FUND_PLAN_TIER":
+        raise ApiError(
+            400,
+            "NO_FUND_PLAN",
+            f"“{s.definition.name}”不是按资金计划分档买入的策略，不能做分档对比；"
+            "可以选“我的方法（组合）”或“低位分批建仓”",
+        )
+    if not tiers or any(n < 1 or n > 10 for n in tiers):
+        raise ApiError(400, "BAD_REQUEST", "档数要在 1 到 10 之间")
+
+    parent_id = new_run_id()
+    rows = []
+    for n in tiers:
+        raw = tier_variant_raw(s.raw, n, fp.reserve_cash_pct)
+        sv = s.with_definition(raw, resolve_for(raw, req.params, s.stock))
+        run_id, result = _item(sv, cfg, repo, store, parent_id, {"compare": "tiers", "tiers": n})
+        rows.append(compare_row(run_id, tier_label(n), result, {"tiers": n}))
+    out = {"parent_run_id": parent_id, "rows": rows, "bias_warning": BIAS_WARNING}
+    _save_parent(s, cfg, repo, store, parent_id, out, {"compare": "tiers", "tiers": tiers})
+    return out
+
+
+def request_of(body) -> BacktestRequest:
+    return BacktestRequest(
+        symbol=body.symbol,
+        strategy_id=body.base_strategy_id,
+        start=body.start,
+        end=body.end,
+        params=body.params,
+        initial_cash=body.initial_cash,
+    )

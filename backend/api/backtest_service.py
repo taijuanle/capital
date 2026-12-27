@@ -1,25 +1,31 @@
-"""一次回测的完整流程：取数据 → 解释策略 → 引擎逐日推进 → 按轮统计和指标 → 存档。"""
+"""一次回测的完整流程：取数据 → 解释策略 → 引擎逐日推进 → 按轮统计、指标和诊断 → 存档。
+
+prepare() 校验请求并准备数据；run_engine() 只跑引擎；execute() 跑完整流程并存档。
+对比功能用同一套步骤，只是换决策来源或策略定义。
+"""
 
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from backend import __version__
 from backend.analysis import metrics as metrics_mod
+from backend.analysis.diagnostics import PriceSeries, diagnose
 from backend.analysis.roundtrips import build_round_trips
 from backend.api.errors import ApiError
-from backend.config import AppConfig
-from backend.data.repository import Repository
-from backend.engine.engine import Engine, EngineSettings
+from backend.config import AppConfig, StockConfig
+from backend.data.repository import Repository, SymbolData
+from backend.engine.engine import Engine, EngineSettings, RunResult
 from backend.market.cn import CNRules
 from backend.market.us import USRules
 from backend.storage.runs import RunRecord, RunStore
 from backend.storage.serialize import build_result
 from backend.strategies import catalog
-from backend.strategies.definition import StrategyError, resolve, warnings
+from backend.strategies.definition import StrategyDefinition, StrategyError, resolve, warnings
 from backend.strategies.indicators import REGISTRY
 from backend.strategies.rule_strategy import RuleStrategy, fund_plan_of
 
@@ -59,7 +65,7 @@ class BacktestRequest:
 
 
 def new_run_id() -> str:
-    return datetime.now().strftime("R%Y%m%d-%H%M%S-") + secrets.token_hex(2)
+    return datetime.now().strftime("R%Y%m%d-%H%M%S-") + secrets.token_hex(3)
 
 
 def _rules(cfg: AppConfig, market: str):
@@ -74,34 +80,59 @@ def _scope_message(d) -> str:
     return msg
 
 
-def run_backtest(
-    req: BacktestRequest,
-    cfg: AppConfig,
-    repo: Repository,
-    store: RunStore | None,
-    raw: dict | None = None,
-) -> tuple[str, dict, RunRecord]:
-    """raw 为策略定义原文；重算时传入存档里的快照，内置策略之后改了也不影响。
+@dataclass(frozen=True)
+class Setup:
+    """校验过的一次回测：request 里的区间和初始资金已换成实际使用的值。"""
 
-    存档里的 request 记录实际使用的区间和初始资金，默认值之后改了，重算也不受影响。
-    """
+    req: BacktestRequest
+    stock: StockConfig
+    data: SymbolData
+    raw: dict
+    definition: StrategyDefinition
+    benchmark: SymbolData | None
+    benchmark_symbol: str
+    benchmark_market: str
+    notes: tuple[str, ...] = ()
+
+    @property
+    def currency(self) -> str:
+        return "元" if self.stock.market == "CN" else "美元"
+
+    def with_definition(self, raw: dict, definition: StrategyDefinition) -> Setup:
+        return replace(self, raw=raw, definition=definition)
+
+
+def stock_of(cfg: AppConfig, repo: Repository, symbol: str) -> StockConfig:
     try:
-        stock = cfg.universe.get(req.symbol)
+        stock = cfg.universe.get(symbol)
     except KeyError as e:
-        raise ApiError(404, "UNKNOWN_SYMBOL", f"股票池中没有 {req.symbol}") from e
-    if not repo.has(req.symbol, stock.market):
-        raise ApiError(404, "NO_DATA", f"本地没有 {req.symbol} 的数据，请先更新数据")
+        raise ApiError(404, "UNKNOWN_SYMBOL", f"股票池中没有 {symbol}") from e
+    if not repo.has(symbol, stock.market):
+        raise ApiError(404, "NO_DATA", f"本地没有 {symbol} 的数据，请先更新数据")
+    return stock
+
+
+def resolve_for(raw: dict, params: dict | None, stock: StockConfig) -> StrategyDefinition:
+    try:
+        definition = resolve(raw, params)
+    except StrategyError as e:
+        raise ApiError(400, "INVALID_PARAMS", str(e)) from e
+    if definition.market_scope not in ("ALL", stock.market):
+        raise ApiError(400, "MARKET_SCOPE", _scope_message(definition))
+    return definition
+
+
+def prepare(
+    req: BacktestRequest, cfg: AppConfig, repo: Repository, raw: dict | None = None
+) -> Setup:
+    """raw 为策略定义原文；重算时传入存档里的快照，内置策略之后改了也不影响。"""
+    stock = stock_of(cfg, repo, req.symbol)
     if raw is None:
         try:
             raw = catalog.get_raw(req.strategy_id)
         except KeyError as e:
             raise ApiError(404, "UNKNOWN_STRATEGY", f"没有策略 {req.strategy_id}") from e
-    try:
-        definition = resolve(raw, req.params)
-    except StrategyError as e:
-        raise ApiError(400, "INVALID_PARAMS", str(e)) from e
-    if definition.market_scope not in ("ALL", stock.market):
-        raise ApiError(400, "MARKET_SCOPE", _scope_message(definition))
+    definition = resolve_for(raw, req.params, stock)
 
     data = repo.load(req.symbol, stock.market)
     start = req.start or date.fromisoformat(str(cfg.defaults.default_range["start"]))
@@ -118,69 +149,140 @@ def run_backtest(
     if cash <= 0:
         raise ApiError(400, "BAD_CASH", "初始资金必须大于 0")
 
-    notes: list[str] = []
     bsym = BENCHMARK[stock.market]
     bmarket = cfg.universe.get(bsym).market
     benchmark = repo.load(bsym, bmarket) if repo.has(bsym, bmarket) else None
+    notes = []
     uses_benchmark = any(c.indicator == "benchmark_above_sma" for c in definition.all_conditions())
     if uses_benchmark and benchmark is None:
         notes.append(f"本地没有基准 {bsym} 的数据，大盘过滤条件始终不满足")
+    effective = BacktestRequest(req.symbol, req.strategy_id, start, end, req.params, cash)
+    return Setup(effective, stock, data, raw, definition, benchmark, bsym, bmarket, tuple(notes))
 
-    settings = EngineSettings(req.symbol, stock.market, stock.board, cash, start, end)
+
+def run_engine(
+    s: Setup, cfg: AppConfig, source: Any = None, *, use_fund_plan: bool = True
+) -> tuple[Engine, RunResult]:
+    req = s.req
+    settings = EngineSettings(
+        req.symbol, s.stock.market, s.stock.board, req.initial_cash, req.start, req.end
+    )
     engine = Engine(
         settings,
-        data,
-        _rules(cfg, stock.market),
+        s.data,
+        _rules(cfg, s.stock.market),
         cfg.fees,
-        RuleStrategy(definition),
-        benchmark=benchmark,
-        fund_plan=fund_plan_of(definition),
+        source or RuleStrategy(s.definition),
+        benchmark=s.benchmark,
+        fund_plan=fund_plan_of(s.definition) if use_fund_plan else None,
     )
-    r = engine.run()
+    return engine, engine.run()
+
+
+def price_series(data: SymbolData, r: RunResult) -> PriceSeries:
+    if not r.snapshots:
+        return PriceSeries([], [], [])
+    bars = data.view_at(r.snapshots[-1].date).bars()
+    bars = bars[bars["date"] >= r.snapshots[0].date]
+    return PriceSeries(
+        list(bars["date"]),
+        bars["close"].astype(float).tolist(),
+        bars["adj_factor_back"].astype(float).tolist(),
+    )
+
+
+def build(s: Setup, cfg: AppConfig, engine: Engine, r: RunResult) -> dict:
     rounds = build_round_trips(r.fills, r.snapshots, r.actions)
     ms = metrics_mod.compute(
         r.snapshots,
         r.fills,
         r.blocked,
         rounds,
-        cash,
+        s.req.initial_cash,
         float(cfg.defaults.risk_free_rate),
-        currency="元" if stock.market == "CN" else "美元",
+        currency=s.currency,
     )
-    result = build_result(
+    diag = diagnose(
+        r.fills, r.blocked, r.orders, rounds, price_series(s.data, r), currency=s.currency
+    )
+    fp = engine.fund_plan
+    return build_result(
         start_effective=r.snapshots[0].date if r.snapshots else None,
         end=r.snapshots[-1].date if r.snapshots else None,
-        notes=notes + warnings(definition) + r.notes,
+        notes=list(s.notes) + warnings(s.definition) + r.notes,
         snapshots=r.snapshots,
         fills=r.fills,
         blocked=r.blocked,
         orders=r.orders,
         rounds=rounds,
         metrics=ms,
-        fund_plan=engine.fund_plan.plan if engine.fund_plan else None,
-        tier_rounds=engine.fund_plan.rounds() if engine.fund_plan else None,
+        diagnostics=diag,
+        fund_plan=fp.plan if fp else None,
+        tier_rounds=fp.rounds() if fp else None,
     )
-    data_version = {req.symbol: repo.data_version(req.symbol, stock.market)}
-    if benchmark is not None:
-        data_version[bsym] = repo.data_version(bsym, bmarket)
-    record = RunRecord(
+
+
+def record_of(
+    s: Setup,
+    cfg: AppConfig,
+    repo: Repository,
+    result: dict,
+    *,
+    kind: str = "BACKTEST",
+    parent_id: str | None = None,
+    extra_request: dict | None = None,
+) -> RunRecord:
+    req = s.req
+    data_version = {req.symbol: repo.data_version(req.symbol, s.stock.market)}
+    if s.benchmark is not None:
+        data_version[s.benchmark_symbol] = repo.data_version(s.benchmark_symbol, s.benchmark_market)
+    return RunRecord(
         run_id=new_run_id(),
-        kind="BACKTEST",
+        kind=kind,
         created_at=datetime.now(),
         symbol=req.symbol,
-        start=start,
-        end=end,
+        start=req.start,
+        end=req.end,
         strategy_id=req.strategy_id,
-        strategy_name=definition.name,
-        request=BacktestRequest(
-            req.symbol, req.strategy_id, start, end, req.params, cash
-        ).to_dict(),
-        strategy_snapshot={"raw": raw, "resolved": definition.model_dump(mode="json")},
-        config_snapshot=cfg.snapshot() | {"initial_cash": str(cash)},
+        strategy_name=s.definition.name,
+        request=req.to_dict() | (extra_request or {}),
+        strategy_snapshot={"raw": s.raw, "resolved": s.definition.model_dump(mode="json")},
+        config_snapshot=cfg.snapshot() | {"initial_cash": str(req.initial_cash)},
         data_version=data_version,
         engine_version=__version__,
         result=result,
+        parent_id=parent_id,
+    )
+
+
+def execute(
+    s: Setup,
+    cfg: AppConfig,
+    repo: Repository,
+    store: RunStore | None,
+    source: Any = None,
+    *,
+    use_fund_plan: bool = True,
+    kind: str = "BACKTEST",
+    parent_id: str | None = None,
+    extra_request: dict | None = None,
+) -> tuple[str, dict, RunRecord]:
+    """存档里的 request 记录实际使用的区间和初始资金，默认值之后改了，重算也不受影响。"""
+    engine, r = run_engine(s, cfg, source, use_fund_plan=use_fund_plan)
+    result = build(s, cfg, engine, r)
+    record = record_of(
+        s, cfg, repo, result, kind=kind, parent_id=parent_id, extra_request=extra_request
     )
     if store is not None:
         store.save(record)
     return record.run_id, result, record
+
+
+def run_backtest(
+    req: BacktestRequest,
+    cfg: AppConfig,
+    repo: Repository,
+    store: RunStore | None,
+    raw: dict | None = None,
+) -> tuple[str, dict, RunRecord]:
+    return execute(prepare(req, cfg, repo, raw), cfg, repo, store)

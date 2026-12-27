@@ -74,11 +74,14 @@ class RuleStrategy:
         self._rounds_done = 0
         self._retry_below: Decimal | None = None
         self._last_try: date | None = None
+        self.buying = True  # False：只按定义卖出，买入由子类给出（卖出规则对比用）
 
     # ---- DecisionSource ----
 
     def on_start(self, ctx: StartContext) -> list[OrderIntent]:
         self.initial_cash = ctx.account.cash
+        if not self.buying:
+            return []
         if ctx.history is None:
             # 区间从数据第一天开始：只有无条件建仓（如买入持有、定投）才能在首日买入
             if self.d.environment or self.d.entry.conditions():
@@ -143,7 +146,7 @@ class RuleStrategy:
                 st.peak_profit = profit if st.peak_profit is None else max(st.peak_profit, profit)
 
         if qty == 0:
-            if not self.d.reentry and self._rounds_done:
+            if not self.buying or not self.d.reentry and self._rounds_done:
                 return []
             if self._scheduled and not self._schedule_due(today):
                 return []
@@ -160,7 +163,12 @@ class RuleStrategy:
         if sell:
             return sell
         out = []
-        if self.d.add and self._may_retry(history) and self._add_triggered(ev, history, today):
+        if (
+            self.buying
+            and self.d.add
+            and self._may_retry(history)
+            and self._add_triggered(ev, history, today)
+        ):
             out += self._buy(account, history, today, ev)
         out += self._stop(account)
         return out

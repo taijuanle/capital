@@ -110,6 +110,7 @@ class Fill:
     cash_after: Decimal
     reason: str = ""
     tier: int | None = None
+    avg_cost_before: Decimal | None = None  # 成交前的平均持仓成本，诊断判断是否亏损卖出用
 
     @property
     def amount(self) -> Decimal:

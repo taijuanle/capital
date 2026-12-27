@@ -170,17 +170,17 @@ description: "股票回测模拟器第一版的任务清单"
 
 ### Tests for User Story 3
 
-- [ ] T078 [P] [US3] 写 `tests/unit/test_diagnostics.py`：用构造好的成交和价格序列，验证 max_rise_60/120/250（剩余天数不足时按实际天数并标注）、hold_to_end_diff、max_rebound、days_to_sell_price 为空（区间内未回到）、days_to_cost、资金不足次数（data-model.md SellDiagnostic.max_rise_60、SellDiagnostic.days_to_sell_price、SellDiagnostic.days_to_cost）
-- [ ] T079 [P] [US3] 写 `tests/integration/test_compare_exits.py`：三种卖出规则的买入成交完全相同
-- [ ] T080 [P] [US3] 写 `tests/integration/test_my_method_vs_old_habit.py`：茅台上两者的诊断都能输出具体日期（SC-008）
+- [x] T078 [P] [US3] 写 `tests/unit/test_diagnostics.py`：用构造好的成交和价格序列，验证 max_rise_60/120/250（剩余天数不足时按实际天数并标注）、hold_to_end_diff、max_rebound、days_to_sell_price 为空（区间内未回到）、days_to_cost、资金不足次数（data-model.md SellDiagnostic.max_rise_60、SellDiagnostic.days_to_sell_price、SellDiagnostic.days_to_cost）
+- [x] T079 [P] [US3] 写 `tests/integration/test_compare_exits.py`：三种卖出规则的买入成交完全相同
+- [x] T080 [P] [US3] 写 `tests/integration/test_my_method_vs_old_habit.py`：茅台上两者的诊断都能输出具体日期（SC-008）
 
 ### Implementation for User Story 3
 
-- [ ] T081 [US3] 实现 `backend/analysis/diagnostics.py`（SellDiagnostic、RunDiagnostics），接入回测结果
-- [ ] T082 [US3] 实现 `backend/analysis/compare.py` 中的卖出规则对比、资金分档对比（1、3、5 档）
-- [ ] T083 [US3] 实现 `backend/api/routers/compare.py`：`POST /api/compare/exits`、`POST /api/compare/tiers`
-- [ ] T084 [P] [US3] 实现 `frontend/src/components/diagnostics/DiagnosticsPanel.tsx`：每笔卖出的诊断表和汇总，每项附白话解释
-- [ ] T085 [US3] 在 `frontend/src/pages/BacktestPage.tsx` 加入“卖出规则对比”“资金分档对比”两个标签页
+- [x] T081 [US3] 实现 `backend/analysis/diagnostics.py`（SellDiagnostic、RunDiagnostics），接入回测结果
+- [x] T082 [US3] 实现 `backend/analysis/compare.py` 中的卖出规则对比、资金分档对比（1、3、5 档）
+- [x] T083 [US3] 实现 `backend/api/routers/compare.py`：`POST /api/compare/exits`、`POST /api/compare/tiers`
+- [x] T084 [P] [US3] 实现 `frontend/src/components/diagnostics/DiagnosticsPanel.tsx`：每笔卖出的诊断表和汇总，每项附白话解释
+- [x] T085 [US3] 在 `frontend/src/pages/BacktestPage.tsx` 加入“卖出规则对比”“资金分档对比”两个标签页
 
 **Checkpoint**: quickstart.md 第 3 节全部通过
 

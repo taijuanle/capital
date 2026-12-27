@@ -5,6 +5,8 @@ import { useSearchParams } from "react-router"
 import { api, type ParamDef, type Run, type Stock, type StrategySummary } from "@/api/client"
 import { EquityChart } from "@/components/charts/EquityChart"
 import { KChart } from "@/components/charts/KChart"
+import { RunComparisons } from "@/components/compare/RunComparisons"
+import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel"
 import { FundPlanPanel } from "@/components/metrics/FundPlanPanel"
 import { MetricCards } from "@/components/metrics/MetricCards"
 import { BlockedTable } from "@/components/trades/BlockedTable"
@@ -212,6 +214,16 @@ function Results({ run, stock }: { run: Run; stock?: Stock }) {
         <Panel title="资金计划使用情况">
           <FundPlanPanel plan={r.fund_plan} fills={r.fills} />
         </Panel>
+      )}
+
+      <Panel title="交易习惯诊断">
+        <DiagnosticsPanel diagnostics={r.diagnostics} />
+      </Panel>
+
+      {run.kind === "BACKTEST" && (
+        <section className="rounded-lg border bg-card p-4">
+          <RunComparisons key={run.run_id} run={run} hasFundPlan={!!r.fund_plan} />
+        </section>
       )}
 
       <section className="rounded-lg border bg-card p-4">

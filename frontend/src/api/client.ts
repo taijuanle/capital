@@ -147,6 +147,41 @@ export interface FundPlanSummary {
   blocked: { FUND_PLAN_EXHAUSTED: number; RESERVE_CASH: number }
 }
 
+export interface RiseWindow {
+  value: number | null
+  days: number
+  /** 卖出后剩余交易日不足窗口长度，按实际天数算 */
+  partial: boolean
+}
+
+export interface SellDiagnosticRow {
+  fill_id: string
+  date: string
+  price: string
+  quantity: number
+  reason: string
+  is_loss: boolean
+  avg_cost: string | null
+  max_rise: Record<"60" | "120" | "250", RiseWindow>
+  hold_to_end_diff: string | null
+  max_rebound: number | null
+  days_to_sell_price: number | null
+  days_to_cost: number | null
+}
+
+export interface DiagnosticItem {
+  label: string
+  value: number | string | null
+  unit: string
+  explanation: string
+  dates?: string[]
+}
+
+export interface Diagnostics {
+  sells: SellDiagnosticRow[]
+  summary: Record<string, DiagnosticItem>
+}
+
 export interface BacktestResult {
   summary: { start_effective: string | null; end: string | null; notes: string[] }
   metrics: { strategy: Metric[]; buy_hold: Metric[] }
@@ -154,8 +189,38 @@ export interface BacktestResult {
   fills: FillRow[]
   blocked: BlockedRow[]
   round_trips: RoundTripRow[]
+  diagnostics: Diagnostics
   fund_plan: FundPlanSummary | null
   markers: MarkerRow[]
+}
+
+export interface CompareRequest {
+  symbol: string
+  base_strategy_id: string
+  start?: string
+  end?: string
+  params?: Record<string, number | string>
+  initial_cash?: string
+}
+
+export interface CompareRow {
+  run_id: string
+  label: string
+  metrics: Metric[]
+  vs_buy_hold: number | null
+  notes: string[]
+  buy_count: number
+  sell_count: number
+  avg_buy_price: string | null
+  diagnostics: Record<string, number | string | null>
+}
+
+export interface CompareResult {
+  parent_run_id: string
+  rows: CompareRow[]
+  bias_warning: string
+  skipped?: string[]
+  note?: string
 }
 
 export interface BacktestRequest {
@@ -224,4 +289,8 @@ export const api = {
   strategy: (id: string) => get<StrategyDetail>(`/strategies/${encodeURIComponent(id)}`),
   backtest: (body: BacktestRequest) => post<Run>("/backtests", body),
   run: (id: string) => get<Run>(`/runs/${encodeURIComponent(id)}`),
+  compareExits: (body: CompareRequest & { exit_variants?: string[] }) =>
+    post<CompareResult>("/compare/exits", body),
+  compareTiers: (body: CompareRequest & { tiers?: number[] }) =>
+    post<CompareResult>("/compare/tiers", body),
 }
