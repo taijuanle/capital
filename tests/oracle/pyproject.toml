@@ -1,0 +1,18 @@
+[project]
+name = "capital-oracle"
+version = "0.1.0"
+description = "对拍工具环境：backtrader 与 RQAlpha 只装在这里，主程序不引用"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "backtrader==1.9.78.123",
+    "rqalpha==6.5.1",
+    "pandas",
+    "pyarrow",
+    "pytest",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["."]

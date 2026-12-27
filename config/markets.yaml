@@ -1,0 +1,28 @@
+# 市场规则（产品方案第 8.4、8.5 节）。limit_pct 按生效日期分段，取交易日适用的最后一段。
+CN:
+  calendar: XSHG
+  currency: CNY
+  lot_size: 100
+  settlement_days: 1
+  price_tick: 0.01
+  odd_lot_sell_all_only: true
+  first_days_unlimited: 5
+  limit_pct:
+    - {board: MAIN, st: false, from: 1996-12-16, pct: 0.10}
+    - {board: MAIN, st: true, from: 1998-04-22, pct: 0.05}
+    - {board: CHINEXT, st: false, from: 2009-10-30, pct: 0.10}
+    - {board: CHINEXT, st: true, from: 2009-10-30, pct: 0.05}
+    - {board: CHINEXT, st: false, from: 2020-08-24, pct: 0.20}
+    - {board: CHINEXT, st: true, from: 2020-08-24, pct: 0.20}
+    - {board: STAR, st: false, from: 2019-07-22, pct: 0.20}
+    - {board: STAR, st: true, from: 2019-07-22, pct: 0.20}
+
+US:
+  calendar: XNYS
+  currency: USD
+  lot_size: 1
+  settlement_days: 0
+  price_tick: 0.01
+  odd_lot_sell_all_only: false
+  first_days_unlimited: 0
+  limit_pct: []

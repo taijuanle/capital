@@ -1,0 +1,2 @@
+ex_date,cash_dividend_per_share,share_ratio,source,downloaded_at
+2024-02-09,0.24,1.0,yfinance+split_restore,2026-12-27

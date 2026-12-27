@@ -1,0 +1,190 @@
+"""读取 data/clean 的 Parquet，提供按日期截断的历史视图（contracts/decision-source.md）。"""
+
+from __future__ import annotations
+
+import bisect
+import hashlib
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from backend.data.clean import CleanResult
+from backend.data.paths import CLEAN_DIR
+
+
+def _readonly(a: np.ndarray) -> np.ndarray:
+    a = np.asarray(a, dtype=float).copy()
+    a.flags.writeable = False
+    return a
+
+
+class SymbolData:
+    """一只股票的全部清洗数据。只能通过 view_at() 取得截至某天的视图。"""
+
+    def __init__(
+        self,
+        symbol: str,
+        bars: pd.DataFrame,
+        actions: pd.DataFrame | None = None,
+        valuation: pd.DataFrame | None = None,
+    ):
+        self.symbol = symbol
+        self._bars = bars.reset_index(drop=True)
+        self._dates: list[date] = list(self._bars["date"])
+        f = self._bars["adj_factor_back"].to_numpy(dtype=float)
+        self._close_adj = _readonly(self._bars["close"].to_numpy(dtype=float) * f)
+        self._high_adj = _readonly(self._bars["high"].to_numpy(dtype=float) * f)
+        self._low_adj = _readonly(self._bars["low"].to_numpy(dtype=float) * f)
+        self._open_adj = _readonly(self._bars["open"].to_numpy(dtype=float) * f)
+        self._actions = actions if actions is not None else pd.DataFrame()
+        self._valuation = None
+        if valuation is not None and not valuation.empty:
+            v = self._bars[["date"]].merge(valuation[["date", "pe_ttm", "pb_mrq"]], how="left")
+            self._valuation = v.reset_index(drop=True)
+
+    @property
+    def dates(self) -> list[date]:
+        return list(self._dates)
+
+    @property
+    def first_date(self) -> date:
+        return self._dates[0]
+
+    @property
+    def last_date(self) -> date:
+        return self._dates[-1]
+
+    def index_of(self, day: date) -> int | None:
+        i = bisect.bisect_left(self._dates, day)
+        return i if i < len(self._dates) and self._dates[i] == day else None
+
+    def bar(self, day: date) -> pd.Series | None:
+        """撮合用：当天的日线。只由引擎在 day 当天调用。"""
+        i = self.index_of(day)
+        return None if i is None else self._bars.iloc[i]
+
+    def actions_on(self, day: date) -> pd.DataFrame:
+        if self._actions.empty:
+            return self._actions
+        return self._actions[self._actions["ex_date"] == day]
+
+    def view_at(self, day: date) -> HistoryView:
+        """截至 day（含）的视图；day 不是交易日时取之前最近的交易日。"""
+        pos = bisect.bisect_right(self._dates, day) - 1
+        if pos < 0:
+            raise ValueError(f"{self.symbol} 在 {day} 之前没有数据")
+        return HistoryView(self, pos)
+
+
+@dataclass(frozen=True)
+class HistoryView:
+    _data: SymbolData
+    _pos: int
+
+    @property
+    def symbol(self) -> str:
+        return self._data.symbol
+
+    @property
+    def today(self) -> date:
+        return self._data._dates[self._pos]
+
+    def __len__(self) -> int:
+        return self._pos + 1
+
+    def bars(self, n: int | None = None) -> pd.DataFrame:
+        end = self._pos + 1
+        start = 0 if n is None else max(0, end - n)
+        return self._data._bars.iloc[start:end].copy()
+
+    def _cut(self, arr: np.ndarray) -> np.ndarray:
+        return arr[: self._pos + 1]
+
+    @property
+    def close_adj(self) -> np.ndarray:
+        return self._cut(self._data._close_adj)
+
+    @property
+    def high_adj(self) -> np.ndarray:
+        return self._cut(self._data._high_adj)
+
+    @property
+    def low_adj(self) -> np.ndarray:
+        return self._cut(self._data._low_adj)
+
+    @property
+    def open_adj(self) -> np.ndarray:
+        return self._cut(self._data._open_adj)
+
+    @property
+    def close(self) -> float:
+        return float(self._data._bars["close"].iat[self._pos])
+
+    def valuation(self, n: int | None = None) -> pd.DataFrame | None:
+        v = self._data._valuation
+        if v is None:
+            return None
+        end = self._pos + 1
+        start = 0 if n is None else max(0, end - n)
+        return v.iloc[start:end].copy()
+
+
+class Repository:
+    def __init__(self, clean_dir: Path = CLEAN_DIR):
+        self.root = Path(clean_dir)
+        self._cache: dict[str, SymbolData] = {}
+
+    def _path(self, kind: str, market: str, symbol: str) -> Path:
+        return self.root / kind / market / f"{symbol}.parquet"
+
+    def write(self, symbol: str, market: str, result: CleanResult) -> None:
+        for kind, df in (
+            ("bars", result.bars),
+            ("actions", result.actions),
+            ("valuation", result.valuation),
+        ):
+            if df is None:
+                continue
+            path = self._path(kind, market, symbol)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            df.to_parquet(tmp, index=False)
+            tmp.replace(path)
+        self._cache.pop(symbol, None)
+
+    def has(self, symbol: str, market: str) -> bool:
+        return self._path("bars", market, symbol).exists()
+
+    def _read(self, kind: str, market: str, symbol: str) -> pd.DataFrame | None:
+        path = self._path(kind, market, symbol)
+        if not path.exists():
+            return None
+        df = pd.read_parquet(path)
+        for col in ("date", "ex_date", "downloaded_at"):
+            if col in df.columns:
+                df[col] = pd.to_datetime(df[col]).dt.date
+        return df
+
+    def load(self, symbol: str, market: str) -> SymbolData:
+        if symbol not in self._cache:
+            bars = self._read("bars", market, symbol)
+            if bars is None:
+                raise FileNotFoundError(f"本地没有 {symbol} 的数据，请先更新数据")
+            self._cache[symbol] = SymbolData(
+                symbol,
+                bars,
+                self._read("actions", market, symbol),
+                self._read("valuation", market, symbol),
+            )
+        return self._cache[symbol]
+
+    def data_version(self, symbol: str, market: str) -> dict[str, str]:
+        out = {}
+        for kind in ("bars", "actions", "valuation"):
+            path = self._path(kind, market, symbol)
+            if path.exists():
+                out[f"{kind}/{symbol}"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        return out

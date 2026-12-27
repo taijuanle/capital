@@ -1,0 +1,47 @@
+[project]
+name = "capital"
+version = "0.1.0"
+description = "本机使用的 A 股、美股日线回测与历史重放工具"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "akshare>=1.20.97",
+    "baostock>=0.9.4",
+    "duckdb>=2.0.1",
+    "exchange-calendars>=4.13.4",
+    "fastapi>=0.169.0",
+    "pandas>=3.1.2",
+    "pyarrow>=27.0.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.5",
+    "quantstats>=0.0.86",
+    "ta-lib>=0.8.4",
+    "uvicorn[standard]>=0.58.0",
+    "yfinance>=1.9.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+norecursedirs = ["tests/oracle", ".venv", "frontend", "reference", "data"]
+markers = [
+    "network: 需要访问外部数据源",
+    "data: 需要本地 data/clean 中已有的数据",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["reference", ".specify", ".agents", "frontend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

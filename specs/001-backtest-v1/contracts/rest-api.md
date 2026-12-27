@@ -1,0 +1,101 @@
+# Contract: 接口（REST JSON）
+
+- 服务只监听 `127.0.0.1`，前缀为 `/api`，返回 JSON，日期格式为 `YYYY-MM-DD`。
+- 金额和价格以字符串形式返回，避免浮点误差；前端显示时再格式化。
+- FastAPI 自动生成的 `/docs` 与本文件保持一致，契约测试在 `tests/contract/`。
+
+错误格式：`{"error": {"code": "NOT_LISTED", "message": "该股票 2020-08-01 尚未上市"}}`，HTTP 状态码为 400、404 或 409。
+
+## 数据
+
+| 方法与路径 | 说明 | 返回 |
+|---|---|---|
+| `GET /api/stocks` | 股票池和基准 | `[{symbol, name, market, board, role, first_date, last_date, updated_at, status, source}]`，status 取 `OK`、`CHECK`、`UNAVAILABLE` |
+| `GET /api/stocks/{symbol}/bars?start&end&after&limit&adjust=none\|fwd` | 日线，图表用。`after` 只返回该日之后的日线，配合 `limit` 取前几根，用于逐日推进；不带 `after` 时 `limit` 取最后几根。重放和逐日推进只用 `adjust=none`，前复权价会随之后的分红送股变化，会泄露未来信息 | `[{date, open, high, low, close, volume, trade_status}]` |
+| `GET /api/stocks/{symbol}/checks` | 数据检查结果 | `[{date, check, severity, detail, explanation}]` |
+| `POST /api/data/update` | 增量更新，body 为 `{symbols?: []}`，不传表示全部 | `{job_id}` |
+| `GET /api/data/update/{job_id}` | 更新进度 | `{status, done, total, messages: []}` |
+
+## 策略
+
+| 方法与路径 | 说明 |
+|---|---|
+| `GET /api/strategies` | 全部策略：内置、模板、用户 `[{id, name, origin, market_scope, params}]` |
+| `GET /api/strategies/{id}` | 策略定义全文，含 guide |
+| `POST /api/strategies` | 保存用户规则；body 为策略定义。校验失败返回 400；“只会买不会卖”时返回 409，前端确认后带 `confirm_no_exit=true` 再次提交 |
+| `PUT /api/strategies/{id}` | 修改用户规则，版本号加 1 |
+| `DELETE /api/strategies/{id}` | 删除用户规则；内置策略和模板不能删除 |
+| `GET /api/indicators` | 指标库：`[{name, label, params, markets, explanation}]` |
+
+## 回测
+
+`POST /api/backtests`
+
+```json
+{
+  "symbol": "600519.SH",
+  "start": "2020-08-01",
+  "end": "2026-12-25",
+  "strategy_id": "tpl.my_method",
+  "params": {"drawdown_entry": 0.3},
+  "initial_cash": "300000",
+  "fee_overrides": null
+}
+```
+
+返回 `{run_id, result}`。result 包含：
+
+| 字段 | 内容 |
+|---|---|
+| `summary` | `{start_effective, end, notes: []}`；notes 例如“起始日早于上市日，已从 2022-01-05 开始” |
+| `metrics` | `[{key, label, value, unit, explanation}]`，策略和买入持有各一组 |
+| `equity` | `[{date, equity, benchmark_equity, position_pct, cash}]` |
+| `fills` | `[{date, side, price, quantity, fees: {...}, reason, tier}]` |
+| `blocked` | `[{date, reason, detail}]` |
+| `round_trips` | 见 data-model |
+| `diagnostics` | `{sells: [...], summary: {...}}` |
+| `markers` | 图表上的买卖标记 |
+
+其他回测接口：
+
+| 方法与路径 | 说明 |
+|---|---|
+| `GET /api/runs?kind&symbol&limit` | 运行记录列表 |
+| `GET /api/runs/{run_id}` | 读取保存的结果，与首次返回的内容完全相同 |
+| `POST /api/runs/{run_id}/rerun` | 按原输入重算；返回新结果，附 `data_changed: bool` |
+
+## 对比
+
+| 方法与路径 | body | 说明 |
+|---|---|---|
+| `POST /api/compare/strategies` | `{symbol, start, end, strategy_ids: []}` | 一只股票对多个策略 |
+| `POST /api/compare/stocks` | `{symbols: [] \| "ALL_CN" \| "ALL_US", start, end, strategy_id}` | 一个策略对多只股票 |
+| `POST /api/compare/exits` | `{symbol, start, end, base_strategy_id, exit_variants: [...]}` | 买入规则固定，换卖出规则 |
+| `POST /api/compare/tiers` | `{symbol, start, end, base_strategy_id, tiers: [1,3,5]}` | 资金分档对比 |
+
+都返回 `{parent_run_id, rows: [{run_id, label, metrics, vs_buy_hold, notes}], bias_warning}`，其中 `bias_warning` 固定返回“事后挑选龙头”的提醒文字。
+
+## 历史重放
+
+| 方法与路径 | 说明 |
+|---|---|
+| `POST /api/replays` | `{symbol?, start?, random: bool, blind: bool, compare_strategy_id, initial_cash}`；random 为 true 时，以固定种子（返回给前端并保存）抽取起点 |
+| `GET /api/replays/{id}` | 当前状态：today、截至 today 的日线、账户、挂单、成交、日记 |
+| `POST /api/replays/{id}/orders` | 下单，body 同 OrderIntent。卖出且会亏损时，返回 409 和 `reference`（历史参考），确认后带 `confirm_loss=true` 再提交 |
+| `DELETE /api/replays/{id}/orders/{order_id}` | 撤单 |
+| `POST /api/replays/{id}/advance` | `{mode: "DAY" \| "DAYS" \| "UNTIL_FILL", n?}`；返回新增的日线、成交、阻挡和账户 |
+| `POST /api/replays/{id}/journal` | `{text}`，记在 today |
+| `POST /api/replays/{id}/finish` | 结束并生成运行记录；返回三方对比和诊断，盲测时同时揭晓股票和日期 |
+
+不变式：
+
+- 重放的任何返回内容都不含 today 之后的日期。
+- 盲测时 symbol、name 和真实日期都不返回；日期改为“第 N 天”。
+
+### 历史参考 `reference`
+
+| 字段 | 内容 |
+|---|---|
+| `similar_drawdowns` | 截至 today 以前，这只股票出现过的同等幅度下跌次数 |
+| `after_120d` / `after_250d` | 这些下跌之后 120、250 个交易日的涨跌分布（中位数、最好、最差） |
+| `data_until` | 计算所用数据的最后一天，必须早于 today |

@@ -1,0 +1,26 @@
+# 本地数据，不提交（宪章原则 I：原始数据只在本机保存）
+/data/
+*.duckdb
+*.duckdb.wal
+
+# 参考项目只读克隆，只提交登记表
+/reference/*
+!/reference/README.md
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+tests/oracle/.venv/
+
+# 前端
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+
+# 系统
+.DS_Store
+Thumbs.db
