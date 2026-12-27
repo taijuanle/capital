@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -24,13 +25,11 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from backend.config import DEFAULT_CONFIG_DIR
+from backend.config import DEFAULT_CONFIG_DIR, LimitRule
 
 NOTES_PATH = DEFAULT_CONFIG_DIR / "data_check_notes.yaml"
 
 ERROR, WARN, INFO = "ERROR", "WARN", "INFO"
-JUMP_LIMIT = {"MAIN": 0.10, "CHINEXT": 0.20, "STAR": 0.20}
-ST_LIMIT = 0.05
 JUMP_TOLERANCE = 0.005  # 涨跌停价按分取整，留一点余量
 JUMP_DEFAULT = 0.5  # 指数、美股：Qlib large_step_threshold_price
 NEW_LISTING_DAYS = 5  # A 股新股上市前 5 个交易日不设涨跌幅限制
@@ -85,6 +84,12 @@ def check_ohlc(symbol: str, bars: pd.DataFrame) -> list[CheckResult]:
     empty = t[["open", "high", "low", "close"]].isna().any(axis=1)
     for d in t.loc[empty, "date"]:
         out.append(CheckResult(symbol, "OHLC_ORDER", d, ERROR, {"note": "价格为空"}))
+    if "preclose" in t:
+        # 第一天没有前收盘价是正常的；其他日子缺了，复权因子只能按当天没有除权除息算
+        no_pre = t["preclose"].isna() & (t["date"] > bars["date"].min())
+        note = "前收盘价为空，这一天按没有除权除息处理"
+        for d in t.loc[no_pre, "date"]:
+            out.append(CheckResult(symbol, "OHLC_ORDER", d, WARN, {"note": note}))
     t = t[~empty]
     lo, hi = t[["open", "close"]].min(axis=1), t[["open", "close"]].max(axis=1)
     bad = t[(t["low"] > lo + 1e-9) | (t["high"] < hi - 1e-9) | (t["low"] > t["high"])]
@@ -108,26 +113,32 @@ def check_missing_days(symbol: str, bars: pd.DataFrame, sessions: list[date]) ->
     ]
 
 
-def jump_limit(board: str) -> float:
-    lim = JUMP_LIMIT.get(board)
-    return JUMP_DEFAULT if lim is None else lim + JUMP_TOLERANCE
+def jump_limit(rules: Sequence[LimitRule], board: str, st: bool, day: date) -> float:
+    """当天适用的涨跌幅（config/markets.yaml limit_pct，取已生效的最后一段）加取整余量。
+
+    没有涨跌幅规定的（指数、美股）用 Qlib 的 0.5。
+    """
+    valid = [r for r in rules if r.board == board and r.st == st and r.from_ <= day]
+    if not valid:
+        return JUMP_DEFAULT
+    return float(max(valid, key=lambda r: r.from_).pct) + JUMP_TOLERANCE
 
 
-def check_jumps(symbol: str, bars: pd.DataFrame, board: str) -> list[CheckResult]:
+def check_jumps(
+    symbol: str, bars: pd.DataFrame, board: str, rules: Sequence[LimitRule] = ()
+) -> list[CheckResult]:
     """后复权收盘价的单日涨跌幅超过当天可能的最大幅度。除权除息已由复权因子抵消。"""
     adj = (bars["close"] * bars["adj_factor_back"]).to_numpy(dtype=float)
     ret = np.full(len(adj), np.nan)
     ret[1:] = adj[1:] / adj[:-1] - 1
-    limit = jump_limit(board)
     st = bars["is_st"].fillna(False).astype(bool).to_numpy() if "is_st" in bars else None
-    skip = NEW_LISTING_DAYS if board in JUMP_LIMIT else 1
+    has_limit = any(r.board == board for r in rules)
+    skip = NEW_LISTING_DAYS if has_limit else 1
     out = []
     for i in range(skip, len(adj)):
-        lim = (
-            ST_LIMIT + JUMP_TOLERANCE if st is not None and st[i] and board in JUMP_LIMIT else limit
-        )
+        d = bars["date"].iat[i]
+        lim = jump_limit(rules, board, bool(st is not None and st[i]), d)
         if np.isfinite(ret[i]) and abs(ret[i]) > lim:
-            d = bars["date"].iat[i]
             detail = {"change": round(float(ret[i]), 6), "limit": round(lim, 4)}
             out.append(CheckResult(symbol, "ABNORMAL_JUMP", d, WARN, detail))
     return out
@@ -252,12 +263,13 @@ def run_checks(
     verify: pd.DataFrame | None = None,
     verify_source: str = "",
     notes: list[dict] | None = None,
+    limit_rules: Sequence[LimitRule] = (),
 ) -> list[CheckResult]:
     results = (
         check_duplicates(symbol, bars)
         + check_ohlc(symbol, bars)
         + check_missing_days(symbol, bars, sessions)
-        + check_jumps(symbol, bars, board)
+        + check_jumps(symbol, bars, board, limit_rules)
         + check_source_diff(symbol, bars, verify, verify_source)
     )
     results.sort(key=lambda r: (r.date, r.check))

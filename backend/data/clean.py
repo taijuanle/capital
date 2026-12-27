@@ -74,7 +74,7 @@ def build_cn(
     bars = pd.DataFrame({"date": pd.to_datetime(raw["date"]).dt.date})
     for col in ["open", "high", "low", "close", "preclose"]:
         bars[col] = _num(raw[col]).round(price_digits)
-    bars["volume"] = _num(raw["volume"]).fillna(0).astype("int64")
+    bars["volume"] = _num(raw["volume"]).astype("Int64")  # 缺失保留为空，不填 0
     bars["amount"] = _num(raw["amount"])
     if is_index:
         bars["trade_status"] = "TRADING"

@@ -1,19 +1,20 @@
 # 股票池与基准。增减股票只需改这里（产品方案第 4 节）。
 # board: MAIN 主板，CHINEXT 创业板，STAR 科创板，US 美股
+# list_date: 上市日（BaoStock ipoDate）。A 股上市后前 5 个交易日不设涨跌幅，回测和重放在这几天不交易；不填按上市已久处理
 stocks:
   # A 股 12 只
-  - {symbol: 600519.SH, name: 贵州茅台, market: CN, board: MAIN}
-  - {symbol: 000858.SZ, name: 五粮液, market: CN, board: MAIN}
-  - {symbol: 600809.SH, name: 山西汾酒, market: CN, board: MAIN}
-  - {symbol: 603259.SH, name: 药明康德, market: CN, board: MAIN}
-  - {symbol: 600276.SH, name: 恒瑞医药, market: CN, board: MAIN}
-  - {symbol: 300760.SZ, name: 迈瑞医疗, market: CN, board: CHINEXT}
-  - {symbol: 688981.SH, name: 中芯国际, market: CN, board: STAR}
-  - {symbol: 300750.SZ, name: 宁德时代, market: CN, board: CHINEXT}
-  - {symbol: 601138.SH, name: 工业富联, market: CN, board: MAIN}
-  - {symbol: 688256.SH, name: 寒武纪, market: CN, board: STAR}
-  - {symbol: 002594.SZ, name: 比亚迪, market: CN, board: MAIN}
-  - {symbol: 600941.SH, name: 中国移动, market: CN, board: MAIN}
+  - {symbol: 600519.SH, name: 贵州茅台, market: CN, board: MAIN, list_date: 2001-08-27}
+  - {symbol: 000858.SZ, name: 五粮液, market: CN, board: MAIN, list_date: 1998-04-27}
+  - {symbol: 600809.SH, name: 山西汾酒, market: CN, board: MAIN, list_date: 1994-01-06}
+  - {symbol: 603259.SH, name: 药明康德, market: CN, board: MAIN, list_date: 2018-05-08}
+  - {symbol: 600276.SH, name: 恒瑞医药, market: CN, board: MAIN, list_date: 2000-10-18}
+  - {symbol: 300760.SZ, name: 迈瑞医疗, market: CN, board: CHINEXT, list_date: 2018-10-16}
+  - {symbol: 688981.SH, name: 中芯国际, market: CN, board: STAR, list_date: 2020-07-16}
+  - {symbol: 300750.SZ, name: 宁德时代, market: CN, board: CHINEXT, list_date: 2018-06-11}
+  - {symbol: 601138.SH, name: 工业富联, market: CN, board: MAIN, list_date: 2018-06-08}
+  - {symbol: 688256.SH, name: 寒武纪, market: CN, board: STAR, list_date: 2020-07-20}
+  - {symbol: 002594.SZ, name: 比亚迪, market: CN, board: MAIN, list_date: 2011-06-30}
+  - {symbol: 600941.SH, name: 中国移动, market: CN, board: MAIN, list_date: 2022-01-05}
   # 美股 11 只
   - {symbol: AAPL, name: 苹果, market: US, board: US}
   - {symbol: GOOGL, name: 谷歌, market: US, board: US}
@@ -31,6 +32,9 @@ benchmarks:
   - {symbol: 000300.SH, name: 沪深300, market: CN, board: INDEX}
   - {symbol: SPY, name: 标普500 ETF, market: US, board: US}
   - {symbol: QQQ, name: 纳斯达克100 ETF, market: US, board: US}
+
+# 回测时和哪个指数比、“大盘在均线上方”看哪个指数
+market_benchmark: {CN: 000300.SH, US: SPY}
 
 sources:
   CN: {primary: baostock, verify: akshare_sina}

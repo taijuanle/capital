@@ -15,6 +15,7 @@ benchmarks:
   - {symbol: 000300.SH, name: 沪深300, market: CN, board: INDEX}
   - {symbol: SPY, name: 标普500 ETF, market: US, board: US}
   - {symbol: QQQ, name: 纳斯达克100 ETF, market: US, board: US}
+market_benchmark: {CN: 000300.SH, US: SPY}   # 必须在 benchmarks 里，且市场一致
 sources:
   CN: {primary: baostock, verify: akshare_sina}
   US: {primary: yfinance, verify: akshare_sina_us}

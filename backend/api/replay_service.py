@@ -16,12 +16,15 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 
+import pandas as pd
+
 from backend.analysis.compare import compare_row
 from backend.analysis.reference import LOOKBACK, reference
 from backend.api import strategy_source
 from backend.api.backtest_service import (
     BacktestRequest,
     build,
+    engine_settings,
     execute,
     prepare,
     record_of,
@@ -33,7 +36,7 @@ from backend.api.errors import ApiError
 from backend.config import AppConfig, StockConfig
 from backend.data.repository import Repository, SymbolData
 from backend.engine.constants import OrderType, QuantityKind, Side
-from backend.engine.engine import Engine, EngineSettings
+from backend.engine.engine import Engine
 from backend.engine.objects import OrderIntent, QuantitySpec
 from backend.storage.replays import ACTIVE, FINISHED, ReplaySession, ReplayStore
 from backend.storage.runs import RunStore
@@ -93,9 +96,7 @@ def _mask(live: Live, rows: list[dict], keys: dict[str, str]) -> list[dict]:
 
 def _engine(cfg: AppConfig, s: ReplaySession, stock: StockConfig, data: SymbolData):
     manual = ManualSource()
-    settings = EngineSettings(
-        s.symbol, stock.market, stock.board, s.initial_cash, s.start_date, s.end_date
-    )
+    settings = engine_settings(stock, s.initial_cash, s.start_date, s.end_date)
     engine = Engine(settings, data, rules_for(cfg, stock.market), cfg.fees, manual)
     return engine, manual
 
@@ -167,7 +168,7 @@ def _bars(live: Live, lo: int, hi: int) -> list[dict]:
                 "high": price(Decimal(str(r.high))),
                 "low": price(Decimal(str(r.low))),
                 "close": price(Decimal(str(r.close))),
-                "volume": int(r.volume),
+                "volume": None if pd.isna(r.volume) else int(r.volume),
                 "trade_status": r.trade_status,
             }
         )

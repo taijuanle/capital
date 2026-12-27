@@ -73,9 +73,16 @@ def check_symbol(
         except Exception as e:  # 校验源失败只记下来，不影响主数据
             vname = verify_source(stock).name
             note = f"校验源下载失败：{e}"
-    results = [
-        r.to_dict() for r in run_checks(stock.symbol, stock.board, bars, sessions, vdf, vname or "")
-    ]
+    checks = run_checks(
+        stock.symbol,
+        stock.board,
+        bars,
+        sessions,
+        vdf,
+        vname or "",
+        limit_rules=cfg.markets[stock.market].limit_pct,
+    )
+    results = [r.to_dict() for r in checks]
     store.replace(stock.symbol, results, now, vname, note)
     return results
 

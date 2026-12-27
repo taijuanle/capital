@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
+import pandas as pd
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
@@ -149,7 +150,7 @@ def get_bars(
             high=_fmt(r.high * f),
             low=_fmt(r.low * f),
             close=_fmt(r.close * f),
-            volume=int(r.volume),
+            volume=None if pd.isna(r.volume) else int(r.volume),
             trade_status=r.trade_status,
         )
         for r, f in zip(df.itertuples(index=False), factors, strict=True)

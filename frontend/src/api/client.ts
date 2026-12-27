@@ -40,7 +40,7 @@ export interface Bar {
   high: string
   low: string
   close: string
-  volume: number
+  volume: number | null
   trade_status: string
 }
 

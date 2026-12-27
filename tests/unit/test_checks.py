@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+from backend.config import get_config
 from backend.data.checks import (
     check_duplicates,
     check_jumps,
@@ -16,6 +17,7 @@ from backend.data.checks import (
 )
 
 D0 = date(2024, 1, 2)
+CN = get_config().markets["CN"].limit_pct
 
 
 def _bars(closes, start=D0, **cols) -> pd.DataFrame:
@@ -72,9 +74,17 @@ def test_ohlc_empty_price_and_suspended_day():
     assert [(x.date, x.detail) for x in r] == [(D0 + timedelta(1), {"note": "价格为空"})]
 
 
+def test_missing_preclose_is_reported():
+    bars = _bars([10.0, 10.0, 10.0], preclose=[float("nan"), float("nan"), 10.0])
+    r = check_ohlc("X", bars)
+    # 第一天没有前收盘价是正常的，只报第二天
+    assert [(x.date, x.severity) for x in r] == [(D0 + timedelta(1), "WARN")]
+    assert "按没有除权除息处理" in r[0].detail["note"]
+
+
 def test_abnormal_jump_on_non_limit_day():
     closes = [10.0] * 8 + [11.5] + [11.5] * 3  # 主板单日涨 15%，超过 10% 涨停
-    r = check_jumps("X", _bars(closes), "MAIN")
+    r = check_jumps("X", _bars(closes), "MAIN", CN)
     assert len(r) == 1
     assert (r[0].check, r[0].severity) == ("ABNORMAL_JUMP", "WARN")
     assert r[0].detail["change"] == 0.15
@@ -82,22 +92,33 @@ def test_abnormal_jump_on_non_limit_day():
 
 def test_limit_up_day_is_not_a_jump():
     closes = [10.0] * 8 + [11.0, 12.1]  # 两个涨停
-    assert check_jumps("X", _bars(closes), "MAIN") == []
-    assert check_jumps("X", _bars([10.0] * 8 + [11.9]), "CHINEXT") == []
+    assert check_jumps("X", _bars(closes), "MAIN", CN) == []
+    assert check_jumps("X", _bars([10.0] * 8 + [11.9]), "CHINEXT", CN) == []
+
+
+def test_chinext_limit_follows_the_date():
+    """创业板 2020-08-24 起涨跌幅从 10% 改为 20%：之前涨 15% 是异常，之后不是。"""
+    closes = [10.0] * 8 + [11.5]
+    before = check_jumps("X", _bars(closes, start=date(2020, 6, 1)), "CHINEXT", CN)
+    assert [r.detail["limit"] for r in before] == [0.105]
+    assert check_jumps("X", _bars(closes, start=date(2020, 9, 1)), "CHINEXT", CN) == []
 
 
 def test_jump_respects_adjustment_and_new_listing():
     # 10 送 10：价格减半，后复权因子翻倍，不算跳变
     bars = _bars([20.0] * 8 + [10.0] * 2)
     bars.loc[8:, "adj_factor_back"] = 2.0
-    assert check_jumps("X", bars, "MAIN") == []
+    assert check_jumps("X", bars, "MAIN", CN) == []
     # 上市前 5 天不设涨跌幅
-    assert check_jumps("X", _bars([10.0, 14.4, 20.0, 25.0, 30.0, 30.0]), "MAIN") == []
+    assert check_jumps("X", _bars([10.0, 14.4, 20.0, 25.0, 30.0, 30.0]), "MAIN", CN) == []
 
 
 def test_st_and_us_thresholds():
     st = _bars([10.0] * 6 + [10.8], is_st=True)
-    assert len(check_jumps("X", st, "MAIN")) == 1
+    assert len(check_jumps("X", st, "MAIN", CN)) == 1
+    # 2020-08-24 之后创业板 ST 也是 20%
+    st_chinext = _bars([10.0] * 6 + [11.5], start=date(2024, 1, 2), is_st=True)
+    assert check_jumps("X", st_chinext, "CHINEXT", CN) == []
     assert check_jumps("X", _bars([10.0, 14.0]), "US") == []
     assert len(check_jumps("X", _bars([10.0, 16.0]), "US")) == 1
 
@@ -192,7 +213,7 @@ def test_explain_matches_symbol_check_and_range():
         },
         {"symbol": "Y", "check": "ABNORMAL_JUMP", "explanation": "别的股票"},
     ]
-    r = run_checks("X", "MAIN", bars, _sessions(11), notes=notes)
+    r = run_checks("X", "MAIN", bars, _sessions(11), notes=notes, limit_rules=CN)
     assert [x.explanation for x in r] == ["复牌", None]
     ranged = [
         {

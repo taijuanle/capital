@@ -33,6 +33,7 @@ def client(tmp_path):
     repo = Repository(tmp_path / "clean")
     for symbol, market, name in (
         ("600519.SH", "CN", "cn_600519_2024_q1"),
+        ("300750.SZ", "CN", "cn_300750_2018_06"),
         ("AAPL", "US", "us_aapl_2024_q1"),
     ):
         valuation = _read(name, "valuation", ("date",))

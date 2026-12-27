@@ -29,7 +29,6 @@ from backend.strategies.definition import StrategyDefinition, StrategyError, res
 from backend.strategies.indicators import REGISTRY
 from backend.strategies.rule_strategy import RuleStrategy, fund_plan_of
 
-BENCHMARK = {"CN": "000300.SH", "US": "SPY"}
 MARKET_NAME = {"CN": " A 股", "US": "美股"}
 
 
@@ -70,6 +69,15 @@ def new_run_id() -> str:
 
 def rules_for(cfg: AppConfig, market: str):
     return CNRules(cfg.markets["CN"]) if market == "CN" else USRules(cfg.markets["US"])
+
+
+def engine_settings(
+    stock: StockConfig, initial_cash: Decimal, start: date, end: date
+) -> EngineSettings:
+    """上市日来自股票池配置，引擎据此在上市后前几个交易日不交易。"""
+    return EngineSettings(
+        stock.symbol, stock.market, stock.board, initial_cash, start, end, stock.list_date
+    )
 
 
 def _scope_message(d) -> str:
@@ -149,7 +157,7 @@ def prepare(
     if cash <= 0:
         raise ApiError(400, "BAD_CASH", "初始资金必须大于 0")
 
-    bsym = BENCHMARK[stock.market]
+    bsym = cfg.universe.market_benchmark[stock.market]
     bmarket = cfg.universe.get(bsym).market
     benchmark = repo.load(bsym, bmarket) if repo.has(bsym, bmarket) else None
     notes = []
@@ -164,9 +172,7 @@ def run_engine(
     s: Setup, cfg: AppConfig, source: Any = None, *, use_fund_plan: bool = True
 ) -> tuple[Engine, RunResult]:
     req = s.req
-    settings = EngineSettings(
-        req.symbol, s.stock.market, s.stock.board, req.initial_cash, req.start, req.end
-    )
+    settings = engine_settings(s.stock, req.initial_cash, req.start, req.end)
     engine = Engine(
         settings,
         s.data,

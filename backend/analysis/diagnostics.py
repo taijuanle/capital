@@ -169,11 +169,7 @@ def diagnose(
 
     buy_ids = {o.order_id for o in orders if o.side == Side.BUY}
     no_money = sorted(
-        {
-            b.date.isoformat()
-            for b in blocked
-            if b.order_id in buy_ids and b.reason in NO_MONEY and not b.actual_quantity
-        }
+        {b.date.isoformat() for b in blocked if b.order_id in buy_ids and b.reason in NO_MONEY}
     )
 
     worst = min(rounds, key=lambda r: r.max_floating_loss_pct, default=None)
@@ -249,7 +245,8 @@ def diagnose(
             "资金不足次数",
             len(no_money),
             "次",
-            "出现买入或补仓信号，但现金不够、档位已用完或会突破保留现金而没买成的次数",
+            "出现买入或补仓信号，但现金不够、档位已用完或会突破保留现金，"
+            "因而没买成或只买了一部分的次数",
             no_money,
         ),
         "avg_cost_vs_mean": _item(

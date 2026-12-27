@@ -13,6 +13,7 @@ import {
   type LineData,
   type SeriesMarker,
   type Time,
+  type WhitespaceData,
 } from "lightweight-charts"
 
 import type { Bar, MarkerRow } from "@/api/client"
@@ -32,7 +33,8 @@ function toCandle(b: Bar): CandlestickData<Time> {
   }
 }
 
-function toVolume(b: Bar): HistogramData<Time> {
+function toVolume(b: Bar): HistogramData<Time> | WhitespaceData<Time> {
+  if (b.volume === null) return { time: b.date as Time }
   const up = Number(b.close) >= Number(b.open)
   return {
     time: b.date as Time,

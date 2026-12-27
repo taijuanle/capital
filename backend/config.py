@@ -30,6 +30,7 @@ class StockConfig(_Strict):
     name: str
     market: Market
     board: Board
+    list_date: date | None = None
 
 
 class SourceConfig(_Strict):
@@ -40,6 +41,8 @@ class SourceConfig(_Strict):
 class UniverseConfig(_Strict):
     stocks: list[StockConfig]
     benchmarks: list[StockConfig]
+    # 每个市场回测时对照、大盘过滤用的基准，必须在 benchmarks 里
+    market_benchmark: dict[Market, str]
     sources: dict[Market, SourceConfig]
     history_start: date
 
@@ -50,6 +53,12 @@ class UniverseConfig(_Strict):
             if s.symbol in seen:
                 raise ValueError(f"股票代码重复：{s.symbol}")
             seen.add(s.symbol)
+        by_symbol = {b.symbol: b for b in self.benchmarks}
+        for market, symbol in self.market_benchmark.items():
+            if symbol not in by_symbol or by_symbol[symbol].market != market:
+                raise ValueError(
+                    f"market_benchmark 的 {market} 基准 {symbol} 不在 {market} 的基准列表里"
+                )
         return self
 
     def all_symbols(self) -> list[StockConfig]:

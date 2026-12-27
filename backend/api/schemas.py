@@ -31,7 +31,7 @@ class BarOut(BaseModel):
     high: str
     low: str
     close: str
-    volume: int
+    volume: int | None  # 数据源没有给成交量时为空
     trade_status: str
 
 

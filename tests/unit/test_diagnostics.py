@@ -102,7 +102,7 @@ def test_run_summary_counts_and_dates():
     ]
     blocked = [
         BlockedEvent(DAYS[20], "O3", BlockReason.FUND_PLAN_EXHAUSTED, ""),
-        BlockedEvent(DAYS[21], "O4", BlockReason.RESERVE_CASH, "", 200, 100),  # 缩减后买了，不算
+        BlockedEvent(DAYS[21], "O4", BlockReason.RESERVE_CASH, "", 200, 100),  # 只买了一半，也算
         BlockedEvent(DAYS[22], "O5", BlockReason.INSUFFICIENT_CASH, ""),
         BlockedEvent(DAYS[23], "O6", BlockReason.LIMIT_DOWN, ""),  # 卖单，不算
     ]
@@ -117,8 +117,8 @@ def test_run_summary_counts_and_dates():
     assert s["sold_early"]["value"] == 1 and s["sold_early"]["dates"] == [DAYS[10].isoformat()]
     assert s["loss_sells"]["value"] == 1
     assert s["loss_never_back"]["value"] == 0
-    assert s["no_money"]["value"] == 2
-    assert s["no_money"]["dates"] == [DAYS[20].isoformat(), DAYS[22].isoformat()]
+    assert s["no_money"]["value"] == 3
+    assert s["no_money"]["dates"] == [d.isoformat() for d in DAYS[20:23]]
     assert s["max_floating_loss"]["value"] == -0.25
     assert s["longest_underwater"]["value"] == 7
     # 买入价 10，持有期间（第 1–10 天）均价 10：不贵不便宜

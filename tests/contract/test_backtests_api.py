@@ -62,6 +62,14 @@ def test_post_backtest_returns_contract_fields(client):
     assert res["markers"][0]["side"] == "BUY"
 
 
+def test_no_trading_in_first_days_after_listing(client):
+    """宁德时代 2018-06-11 上市，前 5 个交易日不设涨跌幅，这几天不交易（上市日来自股票池配置）。"""
+    body = {"symbol": "300750.SZ", "strategy_id": "builtin.buy_hold", "start": "2018-06-11"}
+    res = client.post("/api/backtests", json=body).json()["result"]
+    assert {b["reason"] for b in res["blocked"] if b["date"] <= "2018-06-15"} == {"NOT_LISTED"}
+    assert all(f["date"] > "2018-06-15" for f in res["fills"])
+
+
 def test_saved_run_identical_and_listed(client):
     first = client.post("/api/backtests", json=BODY).json()
     again = client.get(f"/api/runs/{first['run_id']}").json()
