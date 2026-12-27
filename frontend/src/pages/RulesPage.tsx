@@ -818,9 +818,17 @@ export function RulesPage() {
               </SelectGroup>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" className="self-start" onClick={() => setSearch({})}>
-            从空白开始
-          </Button>
+          <div className="flex items-center gap-3">
+            <Button variant="outline" size="sm" onClick={() => setSearch({})}>
+              从空白开始
+            </Button>
+            <Link
+              className="text-xs underline underline-offset-2"
+              to={source ? `/guide?id=${encodeURIComponent(source)}` : "/guide"}
+            >
+              {source ? "看这个策略的说明" : "看各策略的说明"}
+            </Link>
+          </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>我的规则</Label>

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { BacktestPage } from "@/pages/BacktestPage"
 import { ComparePage } from "@/pages/ComparePage"
 import { DataPage } from "@/pages/DataPage"
+import { GuidePage } from "@/pages/GuidePage"
 import { RulesPage } from "@/pages/RulesPage"
 import { ReplayPage } from "@/pages/ReplayPage"
 import { Step0Page } from "@/pages/Step0Page"
@@ -19,6 +20,7 @@ const NAV = [
   { to: "/compare", label: "策略对比" },
   { to: "/replay", label: "历史重放" },
   { to: "/rules", label: "规则" },
+  { to: "/guide", label: "策略说明" },
   { to: "/data", label: "数据" },
 ]
 
@@ -59,6 +61,7 @@ function App() {
             <Route path="/replay" element={<ReplayPage />} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/rules" element={<RulesPage />} />
+            <Route path="/guide" element={<GuidePage />} />
             <Route path="/data" element={<DataPage />} />
             <Route path="/step0" element={<Step0Page />} />
             <Route path="*" element={<Navigate to="/backtest" replace />} />

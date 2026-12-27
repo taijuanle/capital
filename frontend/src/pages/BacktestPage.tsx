@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useMemo, useState } from "react"
-import { useSearchParams } from "react-router"
+import { Link, useSearchParams } from "react-router"
 
 import { api, type ParamDef, type Run, type Stock, type StrategySummary } from "@/api/client"
 import { EquityChart } from "@/components/charts/EquityChart"
@@ -413,6 +413,23 @@ export function BacktestPage() {
             <p className="text-xs leading-relaxed text-muted-foreground">
               {detail.data.guide.market_fit}
             </p>
+          )}
+          {strategy && (
+            <div className="flex gap-3 text-xs">
+              <Link className="underline underline-offset-2" to={`/guide?id=${encodeURIComponent(strategy.id)}`}>
+                完整说明
+              </Link>
+              <Link
+                className="underline underline-offset-2"
+                to={
+                  strategy.origin === "USER"
+                    ? `/rules?id=${encodeURIComponent(strategy.id)}`
+                    : `/rules?from=${encodeURIComponent(strategy.id)}`
+                }
+              >
+                {strategy.origin === "USER" ? "修改这条规则" : "复制后修改"}
+              </Link>
+            </div>
           )}
         </div>
 

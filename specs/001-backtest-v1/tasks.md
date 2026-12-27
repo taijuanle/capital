@@ -269,9 +269,9 @@ description: "股票回测模拟器第一版的任务清单"
 
 **Goal**: 每个策略都有规则、适用行情、参数、来源四部分说明。
 
-- [ ] T111 [P] [US8] 写 `tests/unit/test_guides.py`：所有内置策略和模板的 guide 四项都不为空
-- [ ] T112 [US8] 补全 `backend/strategies/templates/*.yaml` 的 guide 内容
-- [ ] T113 [US8] 实现 `frontend/src/pages/GuidePage.tsx`，并从回测页、规则页链接过去
+- [x] T111 [P] [US8] 写 `tests/unit/test_guides.py`：所有内置策略和模板的 guide 四项都不为空
+- [x] T112 [US8] 补全 `backend/strategies/templates/*.yaml` 的 guide 内容
+- [x] T113 [US8] 实现 `frontend/src/pages/GuidePage.tsx`，并从回测页、规则页链接过去
 
 ---
 
