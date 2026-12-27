@@ -11,6 +11,7 @@ from typing import Any
 
 from backend.analysis.metrics import Metric
 from backend.analysis.roundtrips import RoundTrip
+from backend.engine.constants import BLOCK_REASON_TEXT
 from backend.engine.objects import BlockedEvent, DailySnapshot, Fill, Order
 
 
@@ -70,6 +71,7 @@ def blocked_rows(blocked: list[BlockedEvent]) -> list[dict]:
             "date": b.date.isoformat(),
             "order_id": b.order_id,
             "reason": b.reason.value,
+            "reason_text": BLOCK_REASON_TEXT.get(b.reason, b.reason.value),
             "detail": b.detail,
             "requested_quantity": b.requested_quantity,
             "actual_quantity": b.actual_quantity,

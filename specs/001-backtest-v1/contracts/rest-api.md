@@ -51,7 +51,7 @@
 | `metrics` | `{strategy: [...], buy_hold: [...]}`，每项 `{key, label, value, unit, explanation}`；`unit` 为 `%` 时 value 是小数 |
 | `equity` | `[{date, equity, buy_hold_equity, position_pct, cash, quantity, close, avg_cost}]` |
 | `fills` | `[{fill_id, order_id, date, side, price, quantity, amount, fees: {...}, slippage_cost, cash_after, reason, tier}]` |
-| `blocked` | `[{date, order_id, reason, detail, requested_quantity, actual_quantity}]` |
+| `blocked` | `[{date, order_id, reason, reason_text, detail, requested_quantity, actual_quantity}]` |
 | `orders` | 全部订单及最终状态 |
 | `round_trips` | 见 data-model |
 | `diagnostics` | `{sells: [...], summary: {...}}` |

@@ -58,6 +58,10 @@ def test_saved_run_identical_and_listed(client):
     runs = client.get("/api/runs").json()
     assert runs[0]["run_id"] == first["run_id"]
     assert runs[0]["strategy_name"] == "买入持有"
+    # 存档记下实际用的区间和初始资金，而不是留空
+    assert again["request"]["initial_cash"] == "300000"
+    assert again["request"]["start"] == "2024-01-02"
+    assert again["request"]["end"] == first["result"]["summary"]["end"]
 
 
 def test_rerun_reports_data_unchanged(client):

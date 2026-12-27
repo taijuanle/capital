@@ -1,20 +1,58 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { BrowserRouter, Navigate, Route, Routes } from "react-router"
+import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router"
 
+import { ErrorBoundary } from "@/components/ErrorBoundary"
+import { cn } from "@/lib/utils"
+import { BacktestPage } from "@/pages/BacktestPage"
 import { Step0Page } from "@/pages/Step0Page"
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 })
 
+const NAV = [
+  { to: "/backtest", label: "回测" },
+  { to: "/step0", label: "逐日看 K 线" },
+]
+
+function Nav() {
+  return (
+    <header className="border-b bg-card">
+      <nav className="mx-auto flex max-w-[1400px] items-center gap-6 px-6">
+        <span className="py-3 font-semibold">本地回测</span>
+        {NAV.map((n) => (
+          <NavLink
+            key={n.to}
+            to={n.to}
+            className={({ isActive }) =>
+              cn(
+                "-mb-px border-b-2 py-3 text-sm",
+                isActive
+                  ? "border-strategy text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )
+            }
+          >
+            {n.label}
+          </NavLink>
+        ))}
+      </nav>
+    </header>
+  )
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/step0" element={<Step0Page />} />
-          <Route path="*" element={<Navigate to="/step0" replace />} />
-        </Routes>
+        <Nav />
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/backtest" element={<BacktestPage />} />
+            <Route path="/step0" element={<Step0Page />} />
+            <Route path="*" element={<Navigate to="/backtest" replace />} />
+          </Routes>
+        </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   )

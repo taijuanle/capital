@@ -122,10 +122,10 @@ description: "股票回测模拟器第一版的任务清单"
 - [x] T056 [P] [US1] 实现 `backend/analysis/roundtrips.py`：按轮统计，加权平均成本（data-model.md RoundTrip.avg_cost、RoundTrip.max_floating_loss_pct、RoundTrip.longest_underwater_days）
 - [x] T057 [US1] 实现 `backend/storage/db.py`、`backend/storage/runs.py`：DuckDB 表 `runs`，保存策略快照、配置快照、数据版本和结果（data-model.md Run.data_version、Run.config_snapshot）
 - [x] T058 [US1] 实现 `backend/api/routers/backtests.py`、`backend/api/routers/strategies.py`（只读部分）、`backend/api/schemas.py`：`POST /api/backtests`、`GET /api/runs`、`GET /api/runs/{id}`、`POST /api/runs/{id}/rerun`、`GET /api/strategies`、`GET /api/strategies/{id}`
-- [ ] T059 [P] [US1] 实现 `frontend/src/components/metrics/MetricCards.tsx`（指标值 + 白话解释，策略与买入持有并排）
-- [ ] T060 [P] [US1] 实现 `frontend/src/components/trades/FillsTable.tsx`、`BlockedTable.tsx`、`RoundTripsTable.tsx`
-- [ ] T061 [P] [US1] 实现 `frontend/src/components/charts/EquityChart.tsx`（策略、买入持有、仓位）和 KChart 的买卖标记
-- [ ] T062 [US1] 实现 `frontend/src/pages/BacktestPage.tsx`：选股票、策略、区间、初始资金，运行后展示结果；并加入应用路由和导航 `frontend/src/App.tsx`
+- [x] T059 [P] [US1] 实现 `frontend/src/components/metrics/MetricCards.tsx`（指标值 + 白话解释，策略与买入持有并排）
+- [x] T060 [P] [US1] 实现 `frontend/src/components/trades/FillsTable.tsx`、`BlockedTable.tsx`、`RoundTripsTable.tsx`
+- [x] T061 [P] [US1] 实现 `frontend/src/components/charts/EquityChart.tsx`（策略、买入持有、仓位）和 KChart 的买卖标记
+- [x] T062 [US1] 实现 `frontend/src/pages/BacktestPage.tsx`：选股票、策略、区间、初始资金，运行后展示结果；并加入应用路由和导航 `frontend/src/App.tsx`
 - [ ] T063 [US1] 写对拍 `tests/oracle/test_vs_backtrader.py`：茅台、宁德时代用双均线和限价单策略，逐笔比较成交
 - [ ] T064 [US1] 写对拍 `tests/oracle/test_vs_rqalpha.py`：A 股费用、T+1 可卖数量、涨跌停阻挡；数据包不可用时只对拍费用函数（research.md R8）
 - [ ] T065 [US1] 写 `tests/oracle/REPORT.md`：列出每处差异及原因（SC-003）

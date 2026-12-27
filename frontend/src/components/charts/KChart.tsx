@@ -3,14 +3,17 @@ import {
   CandlestickSeries,
   HistogramSeries,
   createChart,
+  createSeriesMarkers,
   type CandlestickData,
   type HistogramData,
   type IChartApi,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
+  type SeriesMarker,
   type Time,
 } from "lightweight-charts"
 
-import type { Bar } from "@/api/client"
+import type { Bar, MarkerRow } from "@/api/client"
 
 /** A 股习惯：红涨绿跌 */
 const UP = "#e03131"
@@ -35,19 +38,51 @@ function toVolume(b: Bar): HistogramData<Time> {
   }
 }
 
+/** 同一天的多笔同向成交合并成一个标记 */
+function toMarkers(rows: MarkerRow[]): SeriesMarker<Time>[] {
+  const merged = new Map<string, { row: MarkerRow; quantity: number }>()
+  for (const r of rows) {
+    const key = `${r.date}-${r.side}`
+    const prev = merged.get(key)
+    if (prev) prev.quantity += r.quantity
+    else merged.set(key, { row: r, quantity: r.quantity })
+  }
+  return [...merged.values()]
+    .sort((a, b) => a.row.date.localeCompare(b.row.date))
+    .map(({ row, quantity }) =>
+      row.side === "BUY"
+        ? {
+            time: row.date as Time,
+            position: "belowBar",
+            shape: "arrowUp",
+            color: UP,
+            text: `买 ${quantity}`,
+          }
+        : {
+            time: row.date as Time,
+            position: "aboveBar",
+            shape: "arrowDown",
+            color: DOWN,
+            text: `卖 ${quantity}`,
+          },
+    )
+}
+
 interface Props {
   bars: Bar[]
+  markers?: MarkerRow[]
   height?: number
 }
 
 /**
- * K 线与成交量。bars 只在末尾追加一根时用 update，不重置视图；其他变化整体重画。
+ * K 线与成交量，可叠加买卖标记。bars 只在末尾追加一根时用 update，不重置视图；其他变化整体重画。
  */
-export function KChart({ bars, height = 420 }: Props) {
+export function KChart({ bars, markers, height = 420 }: Props) {
   const box = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const candleRef = useRef<ISeriesApi<"Candlestick"> | null>(null)
   const volRef = useRef<ISeriesApi<"Histogram"> | null>(null)
+  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
   const shown = useRef<Bar[]>([])
 
   useEffect(() => {
@@ -70,11 +105,13 @@ export function KChart({ bars, height = 420 }: Props) {
     chartRef.current = chart
     candleRef.current = candles
     volRef.current = volume
+    markersRef.current = createSeriesMarkers(candles, [])
     return () => {
       chart.remove()
       chartRef.current = null
       candleRef.current = null
       volRef.current = null
+      markersRef.current = null
       shown.current = []
     }
   }, [])
@@ -99,6 +136,10 @@ export function KChart({ bars, height = 420 }: Props) {
     }
     shown.current = bars
   }, [bars])
+
+  useEffect(() => {
+    markersRef.current?.setMarkers(markers ? toMarkers(markers) : [])
+  }, [markers, bars])
 
   return <div ref={box} style={{ width: "100%", height }} />
 }

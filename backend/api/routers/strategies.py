@@ -26,7 +26,8 @@ def _summary(raw: dict) -> dict:
 
 @router.get("/strategies")
 def list_strategies():
-    return [_summary(raw) for raw in catalog.builtin_raw().values()]
+    rows = [_summary(raw) for raw in catalog.builtin_raw().values()]
+    return sorted(rows, key=lambda r: r["id"] != "builtin.buy_hold")
 
 
 @router.get("/strategies/{strategy_id}")

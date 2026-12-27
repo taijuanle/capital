@@ -71,7 +71,10 @@ def run_backtest(
     store: RunStore | None,
     raw: dict | None = None,
 ) -> tuple[str, dict, RunRecord]:
-    """raw 为策略定义原文；重算时传入存档里的快照，内置策略之后改了也不影响。"""
+    """raw 为策略定义原文；重算时传入存档里的快照，内置策略之后改了也不影响。
+
+    存档里的 request 记录实际使用的区间和初始资金，默认值之后改了，重算也不受影响。
+    """
     try:
         stock = cfg.universe.get(req.symbol)
     except KeyError as e:
@@ -127,7 +130,13 @@ def run_backtest(
     r = engine.run()
     rounds = build_round_trips(r.fills, r.snapshots, r.actions)
     ms = metrics_mod.compute(
-        r.snapshots, r.fills, r.blocked, rounds, cash, float(cfg.defaults.risk_free_rate)
+        r.snapshots,
+        r.fills,
+        r.blocked,
+        rounds,
+        cash,
+        float(cfg.defaults.risk_free_rate),
+        currency="元" if stock.market == "CN" else "美元",
     )
     result = build_result(
         start_effective=r.snapshots[0].date if r.snapshots else None,
@@ -152,7 +161,9 @@ def run_backtest(
         end=end,
         strategy_id=req.strategy_id,
         strategy_name=definition.name,
-        request=req.to_dict(),
+        request=BacktestRequest(
+            req.symbol, req.strategy_id, start, end, req.params, cash
+        ).to_dict(),
         strategy_snapshot={"raw": raw, "resolved": definition.model_dump(mode="json")},
         config_snapshot=cfg.snapshot() | {"initial_cash": str(cash)},
         data_version=data_version,

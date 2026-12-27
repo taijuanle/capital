@@ -138,6 +138,7 @@ def trade_metrics(
     fills: list[Fill],
     blocked: list[BlockedEvent],
     snapshots: list[DailySnapshot],
+    currency: str = "元",
 ) -> list[Metric]:
     closed = [r for r in rounds if r.closed]
     wins = [r for r in closed if r.pnl > 0]
@@ -163,7 +164,7 @@ def trade_metrics(
             "%",
             "平均有多少资金在股票里；仓位低时，收益和风险都不能直接和满仓持有比",
         ),
-        Metric("costs", "交易成本合计", float(costs), "元", "佣金、税费和滑点一共花了多少"),
+        Metric("costs", "交易成本合计", float(costs), currency, "佣金、税费和滑点一共花了多少"),
         Metric(
             "blocked",
             "规则阻挡次数",
@@ -181,6 +182,7 @@ def compute(
     rounds: list[RoundTrip],
     initial_cash: Decimal,
     rf: float = 0.0,
+    currency: str = "元",
 ) -> dict[str, list[Metric]]:
     """返回 {"strategy": [...], "buy_hold": [...]}；买入持有只有资金曲线类指标。
 
@@ -193,6 +195,8 @@ def compute(
     bh = None
     if snapshots[0].buy_hold_equity is not None:
         bh = _arr([initial_cash] + [s.buy_hold_equity for s in snapshots])
-    strategy = equity_metrics(eq, dates, rf, bh) + trade_metrics(rounds, fills, blocked, snapshots)
+    strategy = equity_metrics(eq, dates, rf, bh) + trade_metrics(
+        rounds, fills, blocked, snapshots, currency
+    )
     buy_hold = equity_metrics(bh, dates, rf, None) if bh is not None else []
     return {"strategy": strategy, "buy_hold": buy_hold}
