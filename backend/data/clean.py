@@ -180,8 +180,43 @@ def _split_days(days: pd.Series, chunks) -> np.ndarray:
     return ratio
 
 
+def raw_bar_dates(df: pd.DataFrame) -> pd.Series:
+    """原始日线表的日期（YYYY-MM-DD）。BaoStock 为 date；yfinance 为带时区的 Date。"""
+    for col in ("date", "Date"):
+        if col in df.columns:
+            return df[col].astype(str).str[:10]
+    return pd.Series([], dtype=str)
+
+
+def _yf_bars(df: pd.DataFrame) -> pd.DataFrame:
+    """yfinance 日线原表 → 统一字段。2026-12-28 之前保存的原始文件已是小写字段名。"""
+    if "Date" not in df.columns:
+        return df
+    return pd.DataFrame(
+        {
+            "date": raw_bar_dates(df),
+            "open": df["Open"],
+            "high": df["High"],
+            "low": df["Low"],
+            "close": df["Close"],
+            "volume": df["Volume"],
+            "dividends": df["Dividends"],
+            "splits": df["Stock Splits"],
+        }
+    )
+
+
+def _yf_splits(df: pd.DataFrame | None) -> pd.DataFrame:
+    if df is None:
+        return pd.DataFrame({"date": [], "ratio": []})
+    if "Date" not in df.columns:
+        return df
+    return pd.DataFrame({"date": raw_bar_dates(df), "ratio": df["Stock Splits"]})
+
+
 def build_us(symbol: str, chunks: list[tuple[date, pd.DataFrame, pd.DataFrame]]) -> CleanResult:
     """chunks: [(下载日期, yfinance bars 原表, 完整拆股原表)]"""
+    chunks = [(d, _yf_bars(b), _yf_splits(s)) for d, b, s in chunks]
     restored = [restore_us_chunk(b, s, d) for d, b, s in chunks]
     raw = pd.concat(restored, ignore_index=True)
     raw = raw.sort_values(["date", "downloaded_at"]).drop_duplicates("date", keep="first")

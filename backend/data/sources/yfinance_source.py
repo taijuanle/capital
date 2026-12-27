@@ -3,6 +3,8 @@
 注意：`auto_adjust=False` 只去掉分红调整，价格、成交量、每股分红仍按下载当天已知的全部拆股调整过，
 包括下载区间之后发生的拆股。所以每次下载都另存一份完整的拆股记录（kind=splits），
 还原成真实成交价在 clean.py 中完成。
+
+返回 history() 与 splits 的原样字段（Date、Open、…、Stock Splits），不改名、不删列、不删行。
 """
 
 from __future__ import annotations
@@ -27,31 +29,9 @@ class YfinanceSource:
             actions=True,
             raise_errors=True,
         )
-        if hist.empty:
-            bars = pd.DataFrame(
-                columns=["date", "open", "high", "low", "close", "volume", "dividends", "splits"]
-            )
-        else:
-            bars = pd.DataFrame(
-                {
-                    "date": [d.date().isoformat() for d in hist.index],
-                    "open": hist["Open"].map(repr).to_numpy(),
-                    "high": hist["High"].map(repr).to_numpy(),
-                    "low": hist["Low"].map(repr).to_numpy(),
-                    "close": hist["Close"].map(repr).to_numpy(),
-                    "volume": hist["Volume"].astype("int64").to_numpy(),
-                    "dividends": hist["Dividends"].map(repr).to_numpy(),
-                    "splits": hist["Stock Splits"].map(repr).to_numpy(),
-                }
-            )
-        all_splits = ticker.splits
-        splits = pd.DataFrame(
-            {
-                "date": [d.date().isoformat() for d in all_splits.index],
-                "ratio": all_splits.map(repr).to_numpy(),
-            }
-        )
-        return RawBundle(self.name, symbol, {"bars": as_text(bars), "splits": as_text(splits)})
+        bars = as_text(hist.reset_index())
+        splits = as_text(ticker.splits.reset_index())
+        return RawBundle(self.name, symbol, {"bars": bars, "splits": splits})
 
     def list_date(self, symbol: str) -> date | None:
         meta = yf.Ticker(symbol).history_metadata or {}

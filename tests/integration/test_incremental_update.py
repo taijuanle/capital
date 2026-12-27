@@ -27,20 +27,25 @@ class FakeYfinance:
     def fetch(self, symbol: str, start: date, end: date) -> RawBundle:
         self.calls.append((start, end))
         days = [d for d in DAYS if start <= d <= end]
-        px = [100.0 + i for i in range(len(DAYS)) if DAYS[i] in days]
+        before = [d for d in DAYS if d < start]
+        # 和 yfinance 一样：区间里没有交易日时也会带上区间之前的最后一根
+        if before and len(days) < 2:
+            days = before[-1:] + days
+        px = [100.0 + DAYS.index(d) for d in days]
         bars = pd.DataFrame(
             {
-                "date": [d.isoformat() for d in days],
-                "open": px,
-                "high": [p + 1 for p in px],
-                "low": [p - 1 for p in px],
-                "close": px,
-                "volume": [1000] * len(days),
-                "dividends": [0.0] * len(days),
-                "splits": [0.0] * len(days),
+                "Date": [f"{d.isoformat()} 00:00:00-05:00" for d in days],
+                "Open": px,
+                "High": [p + 1 for p in px],
+                "Low": [p - 1 for p in px],
+                "Close": px,
+                "Adj Close": [p * 0.99 for p in px],
+                "Volume": [1000] * len(days),
+                "Dividends": [0.0] * len(days),
+                "Stock Splits": [0.0] * len(days),
             }
         )
-        splits = pd.DataFrame({"date": [], "ratio": []})
+        splits = pd.DataFrame({"Date": [], "Stock Splits": []})
         return RawBundle(self.name, symbol, {"bars": as_text(bars), "splits": as_text(splits)})
 
 
@@ -87,7 +92,10 @@ def test_missing_last_day_fetches_only_that_day(env):
     files = raw.list_files("yfinance", stock.symbol, "bars")
     new_files = [p for d, p in files if d == date(2024, 1, 14)]
     assert len(files) == 2 and len(new_files) == 1
-    assert pd.read_csv(new_files[0])["date"].tolist() == ["2024-01-12"]
+    # 原样保存：数据源多给的前一天也在文件里，字段名不改
+    saved = pd.read_csv(new_files[0])
+    assert saved["Date"].str[:10].tolist() == ["2024-01-11", "2024-01-12"]
+    assert "Adj Close" in saved.columns
 
     data = repo.load(stock.symbol, stock.market)
     bars = data.view_at(data.last_date).bars()

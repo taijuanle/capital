@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 from backend.config import AppConfig, StockConfig, get_config
-from backend.data.clean import CleanResult, build_cn, build_us, validate_bars
+from backend.data.clean import CleanResult, build_cn, build_us, raw_bar_dates, validate_bars
 from backend.data.raw_store import RawStore
 from backend.data.repository import Repository
 from backend.data.sources.baostock_source import BaostockSource
@@ -72,10 +72,8 @@ def update_symbol(
         return {"symbol": stock.symbol, "status": "UP_TO_DATE", "new_rows": 0}
 
     bundle = source.fetch(stock.symbol, start, end)
-    bars = bundle.tables["bars"]
-    # 区间内没有交易日时，yfinance 会返回区间之前的最后一根
-    bundle.tables["bars"] = bars[bars["date"] >= start.isoformat()]
-    new_rows = len(bundle.tables["bars"])
+    # 区间内没有交易日时，yfinance 会返回区间之前的最后一根；原样保存，重建时按最早下载去重
+    new_rows = int((raw_bar_dates(bundle.tables["bars"]) >= start.isoformat()).sum())
     if new_rows == 0:
         return {"symbol": stock.symbol, "status": "NO_NEW_DATA", "new_rows": 0}
 

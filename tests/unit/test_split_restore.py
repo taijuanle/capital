@@ -93,6 +93,31 @@ def test_split_on_closed_day_goes_to_next_session():
     assert abs(adj[date(2001, 9, 17)] / adj[date(2001, 9, 10)] - 1) < 0.15
 
 
+def test_raw_yfinance_fields_give_same_result(nvda):
+    """2026-12-28 起原始文件保存 yfinance 原样字段；早期文件为小写字段名，两种都能读。"""
+    bars = pd.read_csv(FIX / "nvda_2024_06_bars.csv", dtype=str, keep_default_na=False)
+    splits = pd.read_csv(FIX / "nvda_2024_06_splits.csv", dtype=str, keep_default_na=False)
+    raw_bars = pd.DataFrame(
+        {
+            "Date": bars["date"] + " 00:00:00-04:00",
+            "Open": bars["open"],
+            "High": bars["high"],
+            "Low": bars["low"],
+            "Close": bars["close"],
+            "Adj Close": bars["close"],
+            "Volume": bars["volume"],
+            "Dividends": bars["dividends"],
+            "Stock Splits": bars["splits"],
+        }
+    )
+    raw_splits = pd.DataFrame(
+        {"Date": splits["date"] + " 00:00:00-04:00", "Stock Splits": splits["ratio"]}
+    )
+    r = build_us("NVDA", [(date(2026, 12, 27), raw_bars, raw_splits)])
+    pd.testing.assert_frame_equal(r.bars, nvda.bars)
+    pd.testing.assert_frame_equal(r.actions, nvda.actions)
+
+
 def test_source_and_download_date(nvda):
     assert set(nvda.bars["source"]) == {"yfinance+split_restore"}
     assert set(nvda.bars["downloaded_at"]) == {date(2026, 12, 27)}

@@ -22,7 +22,6 @@ import pandas as pd
 
 from backend.data.sources.base import RawBundle, as_text
 
-COLUMNS = ["date", "open", "high", "low", "close", "volume"]
 RETRIES = 2
 
 
@@ -43,12 +42,9 @@ def _retry(fn, *args, **kwargs) -> pd.DataFrame:
     raise RuntimeError(f"{getattr(fn, '__name__', fn)} 下载失败：{err}") from err
 
 
-def _bundle(source: str, symbol: str, df: pd.DataFrame, start: date, end: date) -> RawBundle:
-    df = df.copy()
-    df["date"] = pd.to_datetime(df["date"]).dt.date
-    df = df[(df["date"] >= start) & (df["date"] <= end)]
-    df["date"] = df["date"].map(date.isoformat)
-    return RawBundle(source, symbol, {"bars": as_text(df[COLUMNS].reset_index(drop=True))})
+def _bundle(source: str, symbol: str, df: pd.DataFrame) -> RawBundle:
+    """原样字段、原样行。指数和美股接口不能按日期下载，返回全部历史，比对时只取重合的日子。"""
+    return RawBundle(source, symbol, {"bars": as_text(df.reset_index(drop=True))})
 
 
 class AkshareSinaSource:
@@ -64,16 +60,14 @@ class AkshareSinaSource:
         """返回的 RawBundle.source 是实际用到的来源，换成腾讯时为 akshare_tx。"""
         code = sina_code(symbol)
         if self.is_index(symbol):
-            return _bundle(
-                self.name, symbol, _retry(ak.index_zh_daily_sina, symbol=code), start, end
-            )
+            return _bundle(self.name, symbol, _retry(ak.index_zh_daily_sina, symbol=code))
         s, e = f"{start:%Y%m%d}", f"{end:%Y%m%d}"
         try:
             df = _retry(ak.stock_zh_a_hist_sina, symbol=code, start_date=s, end_date=e, adjust="")
-            return _bundle(self.name, symbol, df, start, end)
+            return _bundle(self.name, symbol, df)
         except RuntimeError:
             df = _retry(ak.stock_zh_a_hist_tx, symbol=code, start_date=s, end_date=e, adjust="")
-            return _bundle("akshare_tx", symbol, df, start, end)
+            return _bundle("akshare_tx", symbol, df)
 
     def list_date(self, symbol: str) -> date | None:
         return None
@@ -85,7 +79,7 @@ class AkshareSinaUSSource:
 
     def fetch(self, symbol: str, start: date, end: date) -> RawBundle:
         df = _retry(ak.stock_us_hist_sina, symbol=symbol.replace("-", "."), adjust="")
-        return _bundle(self.name, symbol, df, start, end)
+        return _bundle(self.name, symbol, df)
 
     def list_date(self, symbol: str) -> date | None:
         return None
