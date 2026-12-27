@@ -14,6 +14,7 @@ import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from functools import partial
 
 import pandas as pd
 
@@ -119,8 +120,16 @@ def _run(job: Job, cfg: AppConfig, repo: Repository, raw: RawStore, store: Check
         for symbol in job.symbols:
             stock = cfg.universe.get(symbol)
             now = datetime.now()
+            calendar = cfg.markets[stock.market].calendar
             try:
-                u = update_symbol(stock, cfg, raw, repo, now)
+                u = update_symbol(
+                    stock,
+                    cfg,
+                    raw,
+                    repo,
+                    now,
+                    sessions=partial(sessions_in_range, calendar),
+                )
                 if u["status"] == "UPDATED":
                     head = f"新增 {u['new_rows']} 天"
                 else:

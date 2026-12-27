@@ -87,7 +87,9 @@ def test_update_job_progress(client, monkeypatch):
 
     calls = []
 
-    def fake_update(stock, cfg, raw, repo, now, source=None):
+    def fake_update(stock, cfg, raw, repo, now, source=None, sessions=None):
+        # 带上交易日历，中间缺少的交易日也会补下载
+        assert date(2024, 1, 2) in sessions(date(2024, 1, 1), date(2024, 1, 5))
         calls.append(stock.symbol)
         return {"symbol": stock.symbol, "status": "UP_TO_DATE", "new_rows": 0}
 

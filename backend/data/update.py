@@ -1,5 +1,7 @@
 """增量更新：只下载本地缺少的交易日，原始文件只增不改，然后从全部原始文件重建清洗数据。
 
+数据页面的更新会带上交易日历，连中间缺少的交易日一起补；命令行只补最后一天之后的。
+
 用法：uv run python -m backend.data.update --symbols 600519.SH NVDA
       uv run python -m backend.data.update            （全部股票和基准）
 """
@@ -7,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -53,6 +56,23 @@ def rebuild(stock: StockConfig, source: str, raw: RawStore) -> CleanResult:
     return build_us(stock.symbol, chunks)
 
 
+def missing_ranges(sessions: list[date], have: list[date]) -> list[tuple[date, date]]:
+    """本地已有区间内缺少的交易日，连续的合并成一段。"""
+    have_set = set(have)
+    out: list[tuple[date, date]] = []
+    prev_missing = False
+    for d in sessions:
+        if d in have_set:
+            prev_missing = False
+            continue
+        if prev_missing:
+            out[-1] = (out[-1][0], d)
+        else:
+            out.append((d, d))
+        prev_missing = True
+    return out
+
+
 def update_symbol(
     stock: StockConfig,
     cfg: AppConfig,
@@ -60,27 +80,45 @@ def update_symbol(
     repo: Repository,
     now: datetime,
     source=None,
+    sessions: Callable[[date, date], list[date]] | None = None,
 ) -> dict:
+    """下载最后一天之后的新数据；给了交易日历时，也补下载中间缺少的交易日。"""
     source_name = cfg.universe.sources[stock.market].primary
     source = source or SOURCES[source_name]()
     end = last_complete_day(stock.market, now)
+    ranges: list[tuple[date, date]] = []
+    have: set[str] = set()
     if repo.has(stock.symbol, stock.market):
-        start = repo.load(stock.symbol, stock.market).last_date + timedelta(days=1)
+        data = repo.load(stock.symbol, stock.market)
+        have = {d.isoformat() for d in data.dates}
+        if sessions is not None:
+            ranges += missing_ranges(sessions(data.first_date, data.last_date), data.dates)
+        start = data.last_date + timedelta(days=1)
     else:
         start = cfg.universe.history_start
-    if start > end:
+    if start <= end:
+        ranges.append((start, end))
+    if not ranges:
         return {"symbol": stock.symbol, "status": "UP_TO_DATE", "new_rows": 0}
 
-    bundle = source.fetch(stock.symbol, start, end)
-    # 区间内没有交易日时，yfinance 会返回区间之前的最后一根；原样保存，重建时按最早下载去重
-    new_rows = int((raw_bar_dates(bundle.tables["bars"]) >= start.isoformat()).sum())
+    today = now.date()
+    new_rows = 0
+    for a, b in ranges:
+        try:
+            bundle = source.fetch(stock.symbol, a, b)
+        except Exception as e:
+            raise RuntimeError(f"{source_name} 下载失败，本地已有数据不变：{e}") from e
+        # 区间内没有交易日时，yfinance 会返回区间之前的最后一根；原样保存，重建时按最早下载去重
+        dates = raw_bar_dates(bundle.tables["bars"])
+        fresh = int(((dates >= a.isoformat()) & (dates <= b.isoformat()) & ~dates.isin(have)).sum())
+        if fresh == 0:
+            continue
+        new_rows += fresh
+        tag = _range_tag(a, b)
+        for kind, df in bundle.tables.items():
+            raw.save(df, source_name, today, stock.symbol, f"{kind}@{tag}")
     if new_rows == 0:
         return {"symbol": stock.symbol, "status": "NO_NEW_DATA", "new_rows": 0}
-
-    tag = _range_tag(start, end)
-    today = now.date()
-    for kind, df in bundle.tables.items():
-        raw.save(df, source_name, today, stock.symbol, f"{kind}@{tag}")
 
     result = rebuild(stock, source_name, raw)
     result.issues = validate_bars(result.bars)

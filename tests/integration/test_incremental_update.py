@@ -102,3 +102,70 @@ def test_missing_last_day_fetches_only_that_day(env):
     assert data.last_date == date(2024, 1, 12)
     cols = ["date", "open", "high", "low", "close", "volume"]
     pd.testing.assert_frame_equal(bars[cols], full_bars[cols])
+
+
+def _sessions(a: date, b: date) -> list[date]:
+    return [d for d in DAYS if a <= d <= b]
+
+
+def test_missing_middle_day_is_fetched_again(env):
+    """US6：人为删掉中间一天后点更新，只下载这一天并补回。"""
+    cfg, stock, raw, repo = env
+    src = FakeYfinance()
+    now = datetime(2024, 1, 13, 10)
+    update_symbol(stock, cfg, raw, repo, now, source=src)
+
+    cut = rebuild(stock, "yfinance", raw)
+    cut.bars = cut.bars[cut.bars["date"] != date(2024, 1, 5)].reset_index(drop=True)
+    repo.write(stock.symbol, stock.market, cut)
+    # 原始文件里还有这一天，重建时就会回来；这里模拟原始文件也没有的情况
+    for _, p in raw.list_files("yfinance", stock.symbol, "bars"):
+        p.unlink()
+
+    r = update_symbol(
+        stock, cfg, raw, repo, datetime(2024, 1, 15, 10), sessions=_sessions, source=src
+    )
+    # 先补中间缺口，再看最后一天之后（这里没有新交易日）
+    assert src.calls[1:] == [
+        (date(2024, 1, 5), date(2024, 1, 5)),
+        (date(2024, 1, 13), date(2024, 1, 14)),
+    ]
+    assert r["status"] == "UPDATED" and r["new_rows"] == 1
+    data = repo.load(stock.symbol, stock.market)
+    assert date(2024, 1, 5) in data.dates
+
+
+def test_gap_the_source_does_not_have_is_left_alone(env):
+    """数据源也没有的日子不保存任何文件，只在检查报告里显示缺失。"""
+    cfg, stock, raw, repo = env
+    src = FakeYfinance()
+    now = datetime(2024, 1, 13, 10)
+    update_symbol(stock, cfg, raw, repo, now, source=src)
+    extra = [date(2024, 1, 6)]  # 数据源没有这天
+    r = update_symbol(
+        stock,
+        cfg,
+        raw,
+        repo,
+        now,
+        sessions=lambda a, b: sorted(_sessions(a, b) + extra),
+        source=src,
+    )
+    assert src.calls[-1] == (date(2024, 1, 6), date(2024, 1, 6))
+    assert r["status"] == "NO_NEW_DATA"
+    assert len(raw.list_files("yfinance", stock.symbol, "bars")) == 1
+
+
+def test_source_failure_keeps_local_data(env):
+    cfg, stock, raw, repo = env
+    update_symbol(stock, cfg, raw, repo, datetime(2024, 1, 13, 10), source=FakeYfinance())
+
+    class Down:
+        name = "yfinance"
+
+        def fetch(self, *a):
+            raise ConnectionError("无法连接")
+
+    with pytest.raises(RuntimeError, match="本地已有数据不变"):
+        update_symbol(stock, cfg, raw, repo, datetime(2024, 1, 20, 10), source=Down())
+    assert repo.load(stock.symbol, stock.market).last_date == date(2024, 1, 12)
