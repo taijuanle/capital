@@ -43,15 +43,16 @@
 }
 ```
 
-返回 `{run_id, result}`。result 包含：
+返回运行记录 `{run_id, kind, created_at, symbol, strategy_id, strategy_name, request, data_version, engine_version, result}`；`GET /api/runs/{run_id}` 返回同样的结构。result 包含：
 
 | 字段 | 内容 |
 |---|---|
-| `summary` | `{start_effective, end, notes: []}`；notes 例如“起始日早于上市日，已从 2022-01-05 开始” |
-| `metrics` | `[{key, label, value, unit, explanation}]`，策略和买入持有各一组 |
-| `equity` | `[{date, equity, benchmark_equity, position_pct, cash}]` |
-| `fills` | `[{date, side, price, quantity, fees: {...}, reason, tier}]` |
-| `blocked` | `[{date, reason, detail}]` |
+| `summary` | `{start_effective, end, notes: []}`；notes 例如“起始日早于首个有数据的交易日，已从 2022-01-05 开始”、“没有触发任何交易”、“只会买不会卖” |
+| `metrics` | `{strategy: [...], buy_hold: [...]}`，每项 `{key, label, value, unit, explanation}`；`unit` 为 `%` 时 value 是小数 |
+| `equity` | `[{date, equity, buy_hold_equity, position_pct, cash, quantity, close, avg_cost}]` |
+| `fills` | `[{fill_id, order_id, date, side, price, quantity, amount, fees: {...}, slippage_cost, cash_after, reason, tier}]` |
+| `blocked` | `[{date, order_id, reason, detail, requested_quantity, actual_quantity}]` |
+| `orders` | 全部订单及最终状态 |
 | `round_trips` | 见 data-model |
 | `diagnostics` | `{sells: [...], summary: {...}}` |
 | `markers` | 图表上的买卖标记 |

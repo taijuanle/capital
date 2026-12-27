@@ -108,7 +108,7 @@ description: "股票回测模拟器第一版的任务清单"
 - [x] T045 [P] [US1] 写 `tests/rules/test_range_edges.py`：起始日早于上市日时，从上市后第一个交易日开始并在 summary.notes 中提示；数据缺失的交易日被跳过并在 notes 中列出；区间内没有任何成交时仍返回买入持有，notes 写“没有触发任何交易”
 - [x] T046 [P] [US1] 写 `tests/integration/test_buy_hold.py`：4 只股票的买入持有收益与区间涨幅（扣成本）之差 < 0.01 个百分点（SC-001）
 - [x] T047 [P] [US1] 写 `tests/lookahead/test_indicator_truncation.py`：指标库中每个指标在截断数据上的值与完整数据上的同日值完全相同（SC-004）
-- [ ] T048 [P] [US1] 写 `tests/contract/test_backtests_api.py`：`POST /api/backtests`、`GET /api/runs/{id}` 的请求和返回字段符合 contracts/rest-api.md
+- [x] T048 [P] [US1] 写 `tests/contract/test_backtests_api.py`：`POST /api/backtests`、`GET /api/runs/{id}` 的请求和返回字段符合 contracts/rest-api.md
 
 ### Implementation for User Story 1
 
@@ -118,10 +118,10 @@ description: "股票回测模拟器第一版的任务清单"
 - [x] T052 [P] [US1] 实现 `backend/strategies/indicators.py`：登记机制和 close、sma、ema、rsi、atr、highest、lowest、benchmark_above_sma（TA-Lib，用后复权价，research.md R9）
 - [x] T053 [US1] 实现 `backend/strategies/components.py`、`backend/strategies/rule_strategy.py`：把策略定义解释成 OrderIntent（contracts/strategy-definition.md）
 - [x] T054 [P] [US1] 写 6 个经典策略定义：`backend/strategies/templates/classic_buy_hold.yaml`、`classic_dca.yaml`、`classic_ma_cross.yaml`、`classic_breakout.yaml`、`classic_rsi.yaml`、`classic_ma_market_filter.yaml`（判断逻辑参考 je-suis-tm，出处写在 guide.source）
-- [ ] T055 [P] [US1] 实现 `backend/analysis/metrics.py`：产品方案第 9 节的通用指标及白话解释，借助 QuantStats（data-model.md Metrics）
-- [ ] T056 [P] [US1] 实现 `backend/analysis/roundtrips.py`：按轮统计，加权平均成本（data-model.md RoundTrip.avg_cost、RoundTrip.max_floating_loss_pct、RoundTrip.longest_underwater_days）
-- [ ] T057 [US1] 实现 `backend/storage/db.py`、`backend/storage/runs.py`：DuckDB 表 `runs`，保存策略快照、配置快照、数据版本和结果（data-model.md Run.data_version、Run.config_snapshot）
-- [ ] T058 [US1] 实现 `backend/api/routers/backtests.py`、`backend/api/routers/strategies.py`（只读部分）、`backend/api/schemas.py`：`POST /api/backtests`、`GET /api/runs`、`GET /api/runs/{id}`、`POST /api/runs/{id}/rerun`、`GET /api/strategies`、`GET /api/strategies/{id}`
+- [x] T055 [P] [US1] 实现 `backend/analysis/metrics.py`：产品方案第 9 节的通用指标及白话解释，借助 QuantStats（data-model.md Metrics）
+- [x] T056 [P] [US1] 实现 `backend/analysis/roundtrips.py`：按轮统计，加权平均成本（data-model.md RoundTrip.avg_cost、RoundTrip.max_floating_loss_pct、RoundTrip.longest_underwater_days）
+- [x] T057 [US1] 实现 `backend/storage/db.py`、`backend/storage/runs.py`：DuckDB 表 `runs`，保存策略快照、配置快照、数据版本和结果（data-model.md Run.data_version、Run.config_snapshot）
+- [x] T058 [US1] 实现 `backend/api/routers/backtests.py`、`backend/api/routers/strategies.py`（只读部分）、`backend/api/schemas.py`：`POST /api/backtests`、`GET /api/runs`、`GET /api/runs/{id}`、`POST /api/runs/{id}/rerun`、`GET /api/strategies`、`GET /api/strategies/{id}`
 - [ ] T059 [P] [US1] 实现 `frontend/src/components/metrics/MetricCards.tsx`（指标值 + 白话解释，策略与买入持有并排）
 - [ ] T060 [P] [US1] 实现 `frontend/src/components/trades/FillsTable.tsx`、`BlockedTable.tsx`、`RoundTripsTable.tsx`
 - [ ] T061 [P] [US1] 实现 `frontend/src/components/charts/EquityChart.tsx`（策略、买入持有、仓位）和 KChart 的买卖标记

@@ -25,6 +25,7 @@ from backend.engine.matcher import (
     try_fill,
 )
 from backend.engine.objects import (
+    ActionEvent,
     BlockedEvent,
     DailySnapshot,
     Fill,
@@ -54,15 +55,6 @@ class EngineSettings:
     start: date
     end: date
     list_date: date | None = None
-
-
-@dataclass(frozen=True)
-class ActionEvent:
-    date: date
-    cash_dividend_per_share: Decimal
-    share_ratio: Decimal
-    cash_received: Decimal
-    quantity_after: int
 
 
 @dataclass
@@ -255,8 +247,8 @@ class Engine:
         if not self.days:
             self.notes.append("所选区间内没有行情数据")
             return
-        if self.days[0] > self.settings.start:
-            self.notes.append(f"起始日早于首个有数据的交易日，已从 {self.days[0]} 开始")
+        if self.settings.start < self.data.first_date:
+            self.notes.append(f"起始日早于这只股票首个有数据的交易日，已从 {self.days[0]} 开始")
         expected = sessions_in_range(self.rules.calendar, self.days[0], self.days[-1])
         have = set(self.days)
         missing = [d for d in expected if d not in have]
@@ -401,6 +393,7 @@ class Engine:
             buy_hold_equity=(
                 self._buy_hold.snapshots[-1].equity if self._buy_hold is not None else None
             ),
+            avg_cost=self.account.avg_cost(),
         )
         self.snapshots.append(snap)
         return snap

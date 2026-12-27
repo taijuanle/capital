@@ -1,28 +1,6 @@
-"""contracts/rest-api.md“数据”一节。用夹具写一个临时的 data/clean，不依赖本机已下载的数据。"""
+"""contracts/rest-api.md“数据”一节。"""
 
 from datetime import date
-
-import pandas as pd
-import pytest
-from fastapi.testclient import TestClient
-
-from backend.api import deps
-from backend.api.main import app
-from backend.data.clean import CleanResult
-from backend.data.repository import Repository
-from tests.conftest import FIXTURES
-
-
-@pytest.fixture
-def client(tmp_path):
-    repo = Repository(tmp_path / "clean")
-    bars = pd.read_csv(FIXTURES / "cn_600519_2024_q1_bars.csv")
-    for col in ("date", "downloaded_at"):
-        bars[col] = pd.to_datetime(bars[col]).dt.date
-    repo.write("600519.SH", "CN", CleanResult(bars=bars, actions=pd.DataFrame()))
-    app.dependency_overrides[deps.repository] = lambda: repo
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 
 def test_stocks_lists_universe_and_benchmarks(client):

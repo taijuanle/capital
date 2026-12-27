@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+from dataclasses import asdict
+
+from fastapi import APIRouter
+
+from backend.api.errors import ApiError
+from backend.strategies import catalog
+from backend.strategies.indicators import REGISTRY
+
+router = APIRouter(prefix="/api", tags=["策略"])
+
+
+def _summary(raw: dict) -> dict:
+    d = catalog.load(raw["id"])
+    return {
+        "id": d.id,
+        "name": d.name,
+        "origin": d.origin,
+        "market_scope": d.market_scope,
+        "version": d.version,
+        "params": {k: v.model_dump() for k, v in d.params.items()},
+        "summary": d.guide.rule,
+    }
+
+
+@router.get("/strategies")
+def list_strategies():
+    return [_summary(raw) for raw in catalog.builtin_raw().values()]
+
+
+@router.get("/strategies/{strategy_id}")
+def get_strategy(strategy_id: str):
+    try:
+        raw = catalog.get_raw(strategy_id)
+    except KeyError as e:
+        raise ApiError(404, "UNKNOWN_STRATEGY", f"没有策略 {strategy_id}") from e
+    d = catalog.load(strategy_id)
+    return {"definition": raw, "resolved": d.model_dump(mode="json"), "guide": d.guide.model_dump()}
+
+
+@router.get("/indicators")
+def list_indicators():
+    return [
+        {
+            "name": s.name,
+            "label": s.label,
+            "explanation": s.description,
+            "params": [asdict(p) for p in s.params],
+            "markets": s.markets,
+            "kind": s.kind,
+            "unit": s.unit,
+        }
+        for s in REGISTRY.values()
+    ]

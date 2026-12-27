@@ -21,6 +21,7 @@ from backend.market.fees import FeeBreakdown
 
 __all__ = [
     "AccountSnapshot",
+    "ActionEvent",
     "BlockedEvent",
     "DailySnapshot",
     "FeeBreakdown",
@@ -147,6 +148,18 @@ class DailySnapshot:
     equity: Decimal
     position_pct: Decimal
     buy_hold_equity: Decimal | None = None
+    avg_cost: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class ActionEvent:
+    """持仓期间实际发生的除权除息。"""
+
+    date: date
+    cash_dividend_per_share: Decimal
+    share_ratio: Decimal
+    cash_received: Decimal
+    quantity_after: int
 
 
 @dataclass(frozen=True)

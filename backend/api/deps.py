@@ -1,7 +1,10 @@
 from functools import lru_cache
 
 from backend.config import AppConfig, get_config
+from backend.data.paths import DB_PATH
 from backend.data.repository import Repository
+from backend.storage.db import Database
+from backend.storage.runs import RunStore
 
 
 def config() -> AppConfig:
@@ -11,3 +14,12 @@ def config() -> AppConfig:
 @lru_cache(maxsize=1)
 def repository() -> Repository:
     return Repository()
+
+
+@lru_cache(maxsize=1)
+def database() -> Database:
+    return Database(DB_PATH)
+
+
+def run_store() -> RunStore:
+    return RunStore(database())
