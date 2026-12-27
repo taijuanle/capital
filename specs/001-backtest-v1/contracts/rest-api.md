@@ -70,12 +70,12 @@
 
 | 方法与路径 | body | 说明 |
 |---|---|---|
-| `POST /api/compare/strategies` | `{symbol, start, end, strategy_ids: []}` | 一只股票对多个策略 |
-| `POST /api/compare/stocks` | `{symbols: [] \| "ALL_CN" \| "ALL_US", start, end, strategy_id}` | 一个策略对多只股票 |
+| `POST /api/compare/strategies` | `{symbol, start, end, initial_cash?, strategy_ids: []}`，1–10 个 | 一只股票对多个策略；市场不适用的策略跳过 |
+| `POST /api/compare/stocks` | `{symbols: [] \| "ALL_CN" \| "ALL_US", start, end, strategy_id, params?}` | 一个策略对多只股票；每只用本市场默认本金 |
 | `POST /api/compare/exits` | `{symbol, start, end, base_strategy_id, exit_variants: [...]}` | 买入规则固定，换卖出规则 |
 | `POST /api/compare/tiers` | `{symbol, start, end, base_strategy_id, tiers: [1,3,5]}` | 资金分档对比 |
 
-都返回 `{parent_run_id, rows: [{run_id, label, metrics, vs_buy_hold, notes}], bias_warning}`，其中 `bias_warning` 固定返回“事后挑选龙头”的提醒文字。
+都返回 `{parent_run_id, rows: [{run_id, label, metrics, vs_buy_hold, notes}], bias_warning, skipped: []}`，其中 `bias_warning` 固定返回“事后挑选龙头”的提醒文字，`skipped` 是没能跑的项和原因。多策略对比的行另带 `strategy_id`；多股票对比的行另带 `symbol, market, start_effective, late_start`，`late_start` 为 true 表示这只股票的数据晚于所选开始日。多股票对比的父记录 `symbol` 为空。
 
 ## 历史重放
 

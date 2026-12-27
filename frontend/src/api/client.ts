@@ -237,6 +237,14 @@ export interface CompareRow {
   sell_count: number
   avg_buy_price: string | null
   diagnostics: Record<string, number | string | null>
+  /** 多股票对比 */
+  symbol?: string
+  market?: Market
+  start_effective?: string | null
+  /** 上市晚于起始日，从首个有数据的交易日开始 */
+  late_start?: boolean
+  /** 多策略对比 */
+  strategy_id?: string
 }
 
 export interface CompareResult {
@@ -473,6 +481,18 @@ export const api = {
     post<CompareResult>("/compare/exits", body),
   compareTiers: (body: CompareRequest & { tiers?: number[] }) =>
     post<CompareResult>("/compare/tiers", body),
+  compareStrategies: (body: {
+    symbol: string
+    strategy_ids: string[]
+    start?: string
+    end?: string
+  }) => post<CompareResult>("/compare/strategies", body),
+  compareStocks: (body: {
+    symbols: string[] | "ALL_CN" | "ALL_US"
+    strategy_id: string
+    start?: string
+    end?: string
+  }) => post<CompareResult>("/compare/stocks", body),
   replays: () => get<ReplaySummary[]>("/replays"),
   createReplay: (body: ReplayCreate) => post<ReplayState>("/replays", body),
   replay: (id: string) => get<ReplayState>(`/replays/${id}`),

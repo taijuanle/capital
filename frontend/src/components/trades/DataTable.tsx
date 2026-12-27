@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils"
 
 export interface Column<T> {
   title: string
+  /** 表头里显示的内容，不填时显示 title */
+  header?: ReactNode
   cell: (row: T) => ReactNode
   align?: "right"
   className?: string
@@ -45,7 +47,7 @@ export function DataTable<T>({
                   c.align === "right" && "text-right",
                 )}
               >
-                {c.title}
+                {c.header ?? c.title}
               </th>
             ))}
           </tr>

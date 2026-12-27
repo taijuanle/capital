@@ -1,4 +1,4 @@
-"""对比（产品方案第 3.2、8 节）：卖出规则对比、资金分档对比的变体定义，以及对比表的一行。
+"""对比（产品方案第 3.2、8 节）：多策略、多股票、卖出规则、资金分档对比的变体定义和对比表的一行。
 
 这里只改写策略定义原文、整理结果，不跑引擎；跑引擎在 api/compare_service.py。
 """
@@ -7,7 +7,13 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
+
+from backend.config import StockConfig, UniverseConfig
+
+MAX_STRATEGIES = 10
+ALL_MARKET = {"ALL_CN": "CN", "ALL_US": "US"}
 
 BIAS_WARNING = (
     "股票池里都是现在回头看已经很成功的大公司（事后挑选的龙头），"
@@ -129,3 +135,29 @@ def compare_row(run_id: str, label: str, result: dict, extra: dict | None = None
         "avg_buy_price": format((cost / qty).quantize(Decimal("0.01")), "f") if qty else None,
         "diagnostics": {k: v["value"] for k, v in result["diagnostics"]["summary"].items()},
     } | (extra or {})
+
+
+def resolve_symbols(spec: list[str] | str, universe: UniverseConfig) -> list[StockConfig]:
+    """ "ALL_CN"、"ALL_US" 取股票池里该市场的全部股票（不含基准），按股票池顺序；
+    给出列表时按给出的顺序，未知代码抛 KeyError。"""
+    if isinstance(spec, str):
+        market = ALL_MARKET[spec]
+        return [s for s in universe.stocks if s.market == market]
+    return [universe.get(s) for s in dict.fromkeys(spec)]
+
+
+def stock_row(
+    run_id: str, stock: StockConfig, result: dict, requested_start: date, first_date: date
+) -> dict:
+    """多股票对比的一行。上市晚于起始日的，从首个有数据的交易日开始，并标注 late_start。"""
+    return compare_row(
+        run_id,
+        stock.name,
+        result,
+        {
+            "symbol": stock.symbol,
+            "market": stock.market,
+            "start_effective": result["summary"]["start_effective"],
+            "late_start": requested_start < first_date,
+        },
+    )

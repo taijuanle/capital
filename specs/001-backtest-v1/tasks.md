@@ -218,9 +218,9 @@ description: "股票回测模拟器第一版的任务清单"
 
 **Independent Test**: “我的方法” × 全部 A 股得到 12 行结果，含相对买入持有的差值和偏差提醒。
 
-- [ ] T096 [P] [US5] 写 `tests/integration/test_compare_stocks.py`：每只股票一行；上市晚于起始日的股票有标注；返回 bias_warning
-- [ ] T097 [US5] 在 `backend/analysis/compare.py` 实现多策略、多股票对比；在 `backend/api/routers/compare.py` 加入 `POST /api/compare/strategies`、`POST /api/compare/stocks`
-- [ ] T098 [US5] 实现 `frontend/src/pages/ComparePage.tsx`：可排序结果表，点击行打开完整结果，固定显示偏差提醒
+- [x] T096 [P] [US5] 写 `tests/integration/test_compare_stocks.py`：每只股票一行；上市晚于起始日的股票有标注；返回 bias_warning
+- [x] T097 [US5] 在 `backend/analysis/compare.py` 实现多策略、多股票对比；在 `backend/api/routers/compare.py` 加入 `POST /api/compare/strategies`、`POST /api/compare/stocks`
+- [x] T098 [US5] 实现 `frontend/src/pages/ComparePage.tsx`：可排序结果表，点击行打开完整结果，固定显示偏差提醒
 
 **Checkpoint**: quickstart.md 第 5 节 US5 一行通过
 

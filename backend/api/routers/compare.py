@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -28,6 +28,26 @@ class _Base(BaseModel):
     initial_cash: Decimal | None = None
 
 
+class StrategiesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str
+    strategy_ids: list[str]
+    start: date | None = None
+    end: date | None = None
+    initial_cash: Decimal | None = None
+
+
+class StocksIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbols: list[str] | Literal["ALL_CN", "ALL_US"]
+    strategy_id: str
+    start: date | None = None
+    end: date | None = None
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
 class ExitsIn(_Base):
     exit_variants: list[str] | None = None
 
@@ -39,6 +59,30 @@ class TiersIn(_Base):
 @router.get("/exit-variants")
 def exit_variants():
     return [{"id": v.id, "label": v.label, "markets": v.markets} for v in EXIT_VARIANTS.values()]
+
+
+@router.post("/strategies")
+def compare_strategies(
+    body: StrategiesIn,
+    cfg: AppConfig = Depends(config),
+    repo: Repository = Depends(repository),
+    store: RunStore = Depends(run_store),
+):
+    return compare_service.compare_strategies(
+        body.symbol, body.strategy_ids, body.start, body.end, body.initial_cash, cfg, repo, store
+    )
+
+
+@router.post("/stocks")
+def compare_stocks(
+    body: StocksIn,
+    cfg: AppConfig = Depends(config),
+    repo: Repository = Depends(repository),
+    store: RunStore = Depends(run_store),
+):
+    return compare_service.compare_stocks(
+        body.symbols, body.strategy_id, body.start, body.end, body.params, cfg, repo, store
+    )
 
 
 @router.post("/exits")

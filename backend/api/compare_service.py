@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
+from decimal import Decimal
 
 from backend.analysis.compare import (
+    ALL_MARKET,
     BIAS_WARNING,
     DEFAULT_EXITS,
     EXIT_VARIANTS,
+    MAX_STRATEGIES,
     compare_row,
     exit_variant_raw,
+    resolve_symbols,
+    stock_row,
     tier_label,
     tier_variant_raw,
     without_sells,
@@ -68,6 +74,116 @@ def _item(
         extra_request=request,
     )
     return run_id, result
+
+
+# 这些错误只影响一行：记进 skipped，其余照常对比
+_ROW_ERRORS = {"MARKET_SCOPE", "NO_DATA", "NO_DATA_IN_RANGE"}
+
+
+def compare_strategies(
+    symbol: str,
+    strategy_ids: list[str],
+    start: date | None,
+    end: date | None,
+    initial_cash: Decimal | None,
+    cfg: AppConfig,
+    repo: Repository,
+    store: RunStore | None,
+) -> dict:
+    """一只股票对多个策略，每个策略按自己的默认参数。"""
+    ids = list(dict.fromkeys(strategy_ids))
+    if not ids or len(ids) > MAX_STRATEGIES:
+        raise ApiError(400, "BAD_REQUEST", f"策略要选 1 到 {MAX_STRATEGIES} 个")
+    parent_id = new_run_id()
+    rows, skipped, setups = [], [], []
+    for sid in ids:
+        try:
+            s = prepare(BacktestRequest(symbol, sid, start, end, {}, initial_cash), cfg, repo)
+        except ApiError as e:
+            if e.code != "MARKET_SCOPE":
+                raise
+            skipped.append(e.message)
+            continue
+        setups.append(s)
+        run_id, result = _item(s, cfg, repo, store, parent_id, {"compare": "strategies"})
+        rows.append(compare_row(run_id, s.definition.name, result, {"strategy_id": sid}))
+    if not setups:
+        raise ApiError(400, "MARKET_SCOPE", "所选策略都不适用于这只股票：" + "；".join(skipped))
+    out = {
+        "parent_run_id": parent_id,
+        "rows": rows,
+        "bias_warning": BIAS_WARNING,
+        "skipped": skipped,
+    }
+    _save_parent(
+        setups[0], cfg, repo, store, parent_id, out, {"compare": "strategies", "strategy_ids": ids}
+    )
+    return out
+
+
+def compare_stocks(
+    symbols: list[str] | str,
+    strategy_id: str,
+    start: date | None,
+    end: date | None,
+    params: dict | None,
+    cfg: AppConfig,
+    repo: Repository,
+    store: RunStore | None,
+) -> dict:
+    """一个策略对多只股票；初始资金按各自市场的默认值。"""
+    if isinstance(symbols, str) and symbols not in ALL_MARKET:
+        raise ApiError(400, "BAD_REQUEST", "symbols 要么是代码列表，要么是 ALL_CN、ALL_US")
+    try:
+        stocks = resolve_symbols(symbols, cfg.universe)
+    except KeyError as e:
+        raise ApiError(404, "UNKNOWN_SYMBOL", f"股票池中没有 {e.args[0]}") from e
+    if not stocks:
+        raise ApiError(400, "BAD_REQUEST", "没有选股票")
+
+    parent_id = new_run_id()
+    rows, skipped, setups = [], [], []
+    for stock in stocks:
+        req = BacktestRequest(stock.symbol, strategy_id, start, end, params or {}, None)
+        try:
+            s = prepare(req, cfg, repo)
+        except ApiError as e:
+            if e.code not in _ROW_ERRORS:
+                raise
+            skipped.append(f"{stock.name}（{stock.symbol}）：{e.message}")
+            continue
+        setups.append(s)
+        run_id, result = _item(s, cfg, repo, store, parent_id, {"compare": "stocks"})
+        rows.append(stock_row(run_id, stock, result, s.req.start, s.data.first_date))
+    if not setups:
+        raise ApiError(400, "NO_ROWS", "所选股票都不能运行这个策略：" + "；".join(skipped))
+    out = {
+        "parent_run_id": parent_id,
+        "rows": rows,
+        "bias_warning": BIAS_WARNING,
+        "skipped": skipped,
+    }
+    if store is not None:
+        rec = record_of(setups[0], cfg, repo, out, kind="COMPARE")
+        versions = dict(rec.data_version)
+        for s in setups[1:]:
+            versions[s.req.symbol] = repo.data_version(s.req.symbol, s.stock.market)
+            if s.benchmark is not None:
+                versions[s.benchmark_symbol] = repo.data_version(
+                    s.benchmark_symbol, s.benchmark_market
+                )
+        request = {
+            "compare": "stocks",
+            "symbols": symbols,
+            "strategy_id": strategy_id,
+            "start": setups[0].req.start.isoformat(),
+            "end": end.isoformat() if end else None,
+            "params": params or {},
+        }
+        store.save(
+            replace(rec, run_id=parent_id, symbol=None, request=request, data_version=versions)
+        )
+    return out
 
 
 def compare_exits(
