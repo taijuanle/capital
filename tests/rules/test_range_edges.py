@@ -37,6 +37,23 @@ def test_no_trades_still_returns_buy_hold():
     assert last.buy_hold_equity is not None and last.buy_hold_equity != D("300000")
 
 
+def test_all_orders_blocked_note_names_the_main_reason():
+    class SmallBuyer:
+        def on_start(self, ctx):
+            return [buy_open(50)]
+
+        def on_day_close(self, ctx):
+            return []
+
+    data = load_fixture("cn_600519_2024_q1", "600519.SH")
+    eng = make_engine(data, "600519.SH", {})
+    eng.source = SmallBuyer()
+    r = eng.run()
+    assert r.fills == [] and len(r.blocked) == 1
+    assert "没有触发任何交易" not in r.notes
+    assert "有 1 次下单都没有成交，最多的原因是“数量不足一手”（1 次），见阻挡记录" in r.notes
+
+
 def test_buy_hold_buys_at_first_day_open():
     # 茅台 2024-01-02 开盘 1715，加滑点 1715.8575 → 1715.86；30 万元可买 100 股
     data = load_fixture("cn_600519_2024_q1", "600519.SH")

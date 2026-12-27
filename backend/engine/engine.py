@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
@@ -163,8 +164,18 @@ class Engine:
         for intent in self.source.on_day_close(ctx):
             self.submit(intent, day)
         if self.finished and not self.fills:
-            self.notes.append("没有触发任何交易")
+            self.notes.append(self._no_fill_note())
         return True
+
+    def _no_fill_note(self) -> str:
+        if not self.blocked:
+            return "没有触发任何交易"
+        counts = Counter(b.reason for b in self.blocked)
+        top, n = counts.most_common(1)[0]
+        return (
+            f"有 {len(self.blocked)} 次下单都没有成交，最多的原因是“{BLOCK_REASON_TEXT[top]}”"
+            f"（{n} 次），见阻挡记录"
+        )
 
     def collect(self) -> list[Order]:
         """收盘后再向决策来源要一次订单。历史重放里，用户在收盘后下的单靠它交给引擎。"""

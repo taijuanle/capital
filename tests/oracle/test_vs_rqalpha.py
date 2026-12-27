@@ -71,11 +71,14 @@ def compare_limits(case: dict) -> dict:
     return {"days": days, "diffs": diffs}
 
 
-# 2005–2006 年上交所的涨跌停价取整与现行规则不同：数据包里涨停向上、跌停向下取整，
-# 我们统一按现行的四舍五入。前收盘价两边一致，只差 0.01 元，这几天价格都离涨跌停很远。
-OLD_ROUNDING = {
-    "600519.SH": {"2005-08-05", "2005-09-23", "2006-01-17", "2006-07-06", "2006-12-11"},
-}
+# 2007 年以前，数据包里有些天涨停价向上、跌停价向下取整（沪深都有），我们统一按现行的四舍五入。
+# 前收盘价两边一致，只差 0.01 元且方向朝外，这几天价格都离涨跌停很远。
+OLD_ROUNDING_BEFORE = "2007-01-01"
+
+
+def old_rounding(day: str, key: str, ours: Decimal, theirs: Decimal) -> bool:
+    outward = theirs - ours if key == "limit_up" else ours - theirs
+    return day < OLD_ROUNDING_BEFORE and outward == Decimal("0.01")
 
 
 @needs_bundle
@@ -89,14 +92,13 @@ def test_price_limits_match_rqalpha(path):
     assert not [d for d in res["diffs"] if d[1] == "preclose"], "前收盘价不一致"
 
     bars = {b["date"]: b for b in case["bars"]}
-    known = OLD_ROUNDING.get(case["symbol"], set())
     unexplained = []
     for day, key, ours, theirs in res["diffs"]:
         b = bars[day]
         far = Decimal(b["high"]) < Decimal(b["limit_up"]) and Decimal(b["low"]) > Decimal(
             b["limit_down"]
         )
-        if day in known and abs(ours - theirs) == Decimal("0.01") and far:
+        if old_rounding(day, key, ours, theirs) and far:
             continue
         unexplained.append((day, key, ours, theirs))
     assert not unexplained, (
@@ -104,9 +106,14 @@ def test_price_limits_match_rqalpha(path):
     )
 
 
-# 两家数据源收盘价不一致的日子，都在 2014 年以前，第一版默认区间（2020 年起）不受影响。
+# 与数据包收盘价不一致的日子，都在 2014 年以前，第一版默认区间（2020 年起）不受影响。
+# 这些天新浪的收盘价都与我们（BaoStock）一致，差异在数据包一侧；多只股票集中在同几天。
 # 新出现的不一致会让测试失败，需要查清后再登记。
 KNOWN_BAR_DIFFS = {
+    "000858.SZ": {"2006-12-18", "2006-12-22", "2007-04-19", "2008-07-09", "2011-12-19"},
+    "002594.SZ": {"2011-12-19", "2013-11-13"},
+    "600276.SH": {"2005-03-14", "2006-11-06", "2007-04-19", "2007-06-13", "2007-11-07"},
+    "600809.SH": {"2006-11-27", "2007-04-18", "2007-04-19"},
     "600519.SH": {
         "2005-03-14",
         "2006-12-01",

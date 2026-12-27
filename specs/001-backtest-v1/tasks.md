@@ -138,7 +138,7 @@ description: "股票回测模拟器第一版的任务清单"
 
 **Goal**: 分批买入、分批卖出、保留底仓、资金计划拦截超额买入。
 
-**Independent Test**: 茅台上运行“我的方法（组合）”，能看到每档买入、每档卖出、剩余现金，以及被资金计划拦下的信号（quickstart.md 第 3 节）。
+**Independent Test**: 五粮液上运行“我的方法（组合）”，能看到每档买入、每档卖出、剩余现金，以及被资金计划拦下的信号（quickstart.md 第 3 节）。
 
 ### Tests for User Story 2
 
@@ -158,7 +158,7 @@ description: "股票回测模拟器第一版的任务清单"
 - [x] T076 [US2] 在 `backend/api/routers/backtests.py` 加入市场范围检查：美股使用估值模板时返回 400，并提示改用按价格判断的模板
 - [x] T077 [US2] 在 `frontend/src/pages/BacktestPage.tsx` 加入参数面板（按策略定义的 params 生成）和资金计划使用情况展示（每档投入、剩余现金）
 
-**Checkpoint**: “我的方法”在茅台上最多买 4 档，现金始终 ≥ 10%，阻挡记录中有资金计划拦截
+**Checkpoint**: “我的方法”在五粮液上最多买 4 档，现金始终 ≥ 10%，阻挡记录中有资金计划拦截
 
 ---
 
@@ -166,7 +166,7 @@ description: "股票回测模拟器第一版的任务清单"
 
 **Goal**: 卖早、割肉、资金不足的诊断；卖出规则对比；资金分档对比。
 
-**Independent Test**: 茅台上的“我的旧习惯”诊断能列出卖早的日期和之后的最大涨幅、资金不足的日期（SC-008）。
+**Independent Test**: 五粮液上的“我的旧习惯”诊断能列出卖早的日期和之后的最大涨幅、资金不足的日期（SC-008）。
 
 ### Tests for User Story 3
 
@@ -282,8 +282,8 @@ description: "股票回测模拟器第一版的任务清单"
 - [x] T116 [P] 写 Playwright 页面流程测试 `frontend/tests/e2e/backtest.spec.ts`、`replay.spec.ts`、`rules.spec.ts`
 - [x] T117 让 `backend/api/main.py` 提供 `frontend/dist` 静态文件；写 `start.bat`（构建前端、启动后端、打开浏览器）
 - [x] T118 [P] 页面视觉统一：按 frontend-design 技能检查配色、字体、间距；中文文案统一
-- [ ] T119 运行 code-review 技能审查全部代码，重点检查宪章原则 I、II、IV
-- [ ] T120 按 quickstart.md 从头到尾验证一遍；请使用者不看文档完成一次“选股票、选模板、改参数、运行、看诊断”并计时（SC-007）；更新 `docs/product-plan.md` 中与实现不一致的地方
+- [x] T119 运行 code-review 技能审查全部代码，重点检查宪章原则 I、II、IV
+- [x] T120 按 quickstart.md 从头到尾验证一遍；请使用者不看文档完成一次“选股票、选模板、改参数、运行、看诊断”并计时（SC-007）；更新 `docs/product-plan.md` 中与实现不一致的地方
 
 ---
 

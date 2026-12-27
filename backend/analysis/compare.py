@@ -55,7 +55,7 @@ EXIT_VARIANTS: dict[str, ExitVariant] = {
         ExitVariant("scale_out", "分批卖：盈利 30%、60%、100% 各卖三分之一", {"exit": _SCALE_OUT}),
         ExitVariant(
             "trailing",
-            "回落止盈：盈利 30% 后从最高点回落 15% 卖出",
+            "回落止盈：盈利超过 30% 后，从最高盈利回落 15 个百分点卖出",
             {"trailing_take_profit": {"activate_profit": 0.30, "drawdown_from_peak": 0.15}},
         ),
         ExitVariant(

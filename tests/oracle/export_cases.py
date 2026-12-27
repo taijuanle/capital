@@ -126,10 +126,15 @@ def export_limits(symbol: str, cfg, repo: Repository) -> dict:
     stock = cfg.universe.get(symbol)
     rules = CNRules(cfg.markets["CN"])
     rows = []
+    listed = 0
     for b in repo.load(symbol, "CN")._bars.itertuples(index=False):
         pre = None if b.preclose is None else Decimal(str(b.preclose))
         lim = None
-        if pre:
+        if stock.list_date and b.date >= stock.list_date:
+            listed += 1
+        # 上市后前几个交易日不设涨跌幅，引擎在这几天不交易
+        new_listing = stock.list_date and 0 < listed <= rules.first_days_unlimited
+        if pre and not new_listing:
             high, low = Decimal(str(b.high)), Decimal(str(b.low))
             lim = rules.bar_limits(stock.board, bool(b.is_st), pre, b.date, high, low)
         rows.append(
