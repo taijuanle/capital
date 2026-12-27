@@ -33,6 +33,7 @@ RETRY_DROP = 0.10  # 没钱买之后，加仓规则不是按跌幅时，再跌�
 @dataclass
 class RoundState:
     tiers_bought: int = 0
+    first_buy_day: date | None = None  # 本轮第一笔买入成交的日子
     last_buy_price: Decimal | None = None
     last_buy_value: float | None = None  # indicator_step：上一档下单时的指标值
     last_buy_day: date | None = None
@@ -96,6 +97,8 @@ class RuleStrategy:
         st = self.state
         if fill.side == Side.BUY:
             self._retry_below = None
+            if st.first_buy_day is None:
+                st.first_buy_day = fill.date
             st.tiers_bought += 1
             st.last_buy_price = fill.price
             st.last_buy_day = fill.date

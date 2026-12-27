@@ -181,7 +181,11 @@ def _account(live: Live) -> dict:
     acct = e.account.snapshot(e.today, snap.close)
     pnl = acct.equity - s.initial_cash
     bh = snap.buy_hold_equity
+    can_buy, est_price = e.affordable(snap.close)
     return {
+        # 假设下一个交易日按今天收盘价开盘：加滑点和手续费后现金最多能买的股数
+        "max_buy_quantity": can_buy,
+        "max_buy_price": price(est_price),
         "cash": money(acct.cash),
         "quantity": acct.quantity,
         "sellable": acct.sellable,

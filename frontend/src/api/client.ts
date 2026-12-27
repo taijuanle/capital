@@ -385,6 +385,30 @@ export interface ReplayAccount {
   pnl_pct: number
   buy_hold_equity: string | null
   buy_hold_pct: number | null
+  /** 假设下一个交易日按今天收盘价开盘，加滑点和手续费后现金最多能买的股数 */
+  max_buy_quantity: number
+  max_buy_price: string
+}
+
+export interface ExitVariant {
+  id: string
+  label: string
+  /** "CN" 表示只有 A 股能用（需要估值数据） */
+  markets: "ALL" | "CN"
+}
+
+export interface RunListItem {
+  run_id: string
+  kind: string
+  created_at: string
+  symbol: string
+  start: string | null
+  end: string | null
+  strategy_id: string
+  strategy_name: string
+  total_return: number | null
+  vs_buy_hold: number | null
+  max_drawdown: number | null
 }
 
 export interface JournalRow {
@@ -509,6 +533,9 @@ export const api = {
     request<void>(`/strategies/${encodeURIComponent(id)}`, { method: "DELETE" }),
   backtest: (body: BacktestRequest) => post<Run>("/backtests", body),
   run: (id: string) => get<Run>(`/runs/${encodeURIComponent(id)}`),
+  runs: (q: { kind?: string; symbol?: string; limit?: number } = {}) =>
+    get<RunListItem[]>("/runs", { ...q }),
+  exitVariants: () => get<ExitVariant[]>("/compare/exit-variants"),
   compareExits: (body: CompareRequest & { exit_variants?: string[] }) =>
     post<CompareResult>("/compare/exits", body),
   compareTiers: (body: CompareRequest & { tiers?: number[] }) =>

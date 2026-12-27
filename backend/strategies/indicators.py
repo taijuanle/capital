@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import bisect
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -284,3 +285,19 @@ def _peak_profit_drawdown(inp):
     if st is None or np.isnan(profit) or st.peak_profit is None:
         return np.array([NAN])
     return np.array([max(st.peak_profit, profit) - profit])
+
+
+@indicator(
+    "holding_days",
+    "持有天数",
+    "本轮第一笔买入成交到今天过了多少个交易日，买入当天为 0；没有持仓时无值",
+    kind="state",
+    unit="天",
+)
+def _holding_days(inp):
+    st, acc = inp.state, inp.account
+    first = getattr(st, "first_buy_day", None)
+    if acc is None or not acc.quantity or first is None:
+        return np.array([NAN])
+    dates = inp.history.dates
+    return np.array([len(dates) - 1 - bisect.bisect_left(dates, first)], dtype=float)

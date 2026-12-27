@@ -2,25 +2,29 @@ id: builtin.rsi
 name: RSI 超卖反弹
 origin: BUILTIN
 market_scope: ALL
-version: 1
+version: 2
 
 params:
   n: {label: RSI 天数, type: int, default: 14, min: 2, max: 100}
   oversold: {label: 低于多少买入, type: float, default: 30, min: 5, max: 50}
   overbought: {label: 高于多少卖出, type: float, default: 70, min: 50, max: 95}
+  hold_days: {label: 最多持有天数, type: int, default: 20, min: 1, max: 250}
 
 entry:
   all:
     - {indicator: rsi, params: {n: "${n}"}, op: "<", value: "${oversold}"}
 
 exit:
-  - when: {indicator: rsi, params: {n: "${n}"}, op: ">", value: "${overbought}"}
+  - when:
+      any:
+        - {indicator: rsi, params: {n: "${n}"}, op: ">", value: "${overbought}"}
+        - {indicator: holding_days, op: ">=", value: "${hold_days}"}
     sell: {kind: POSITION_PERCENT, value: 1.0}
 
 sizing: {kind: TARGET_PERCENT, value: 1.0}
 
 guide:
-  rule: 14 日 RSI 低于 30（超卖）时，第二天开盘全仓买入；RSI 高于 70（超买）时，第二天开盘全部卖出。
+  rule: 14 日 RSI 低于 30（超卖）时，第二天开盘全仓买入；RSI 高于 70（超买），或买入后已持有 20 个交易日，第二天开盘全部卖出。
   market_fit: 适合在一个区间内来回波动的股票；在单边下跌中会过早抄底、越跌越深，在单边上涨中会过早卖出。
-  params_text: 买入线越低，买入机会越少但位置越低；卖出线越高，持有越久。
-  source: je-suis-tm/quant-trading 的 “RSI Pattern Recognition backtest.py”（RSI < 30 做多、> 70 做空），只保留做多和离场。
+  params_text: 买入线越低，买入机会越少但位置越低；卖出线越高，持有越久。最多持有天数是反弹迟迟不来时的离场时间，越短越不容易被套住，也越容易错过慢慢走出来的反弹。
+  source: je-suis-tm/quant-trading 的 “RSI Pattern Recognition backtest.py”（RSI < 30 做多、> 70 做空），只保留做多和离场；“持有 N 天后卖出”来自产品方案第 7 节。

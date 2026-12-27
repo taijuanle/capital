@@ -4,7 +4,6 @@ import type { QuantityInput, ReplayOrderInput, ReplayState } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { money } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 type Side = ReplayOrderInput["side"]
@@ -81,13 +80,12 @@ export function OrderPanel({ state, busy, onSubmit }: Props) {
   const def = KINDS[side].find((k) => k.kind === kind)!
   const n = Number(value)
   const valid = value !== "" && n > 0 && (type === "MARKET_OPEN" || Number(limit) > 0)
-  const close = Number(acct.close)
   const lot = state.lot_size
 
   let hint = ""
   if (side === "BUY") {
-    const lots = Math.floor(Number(acct.cash) / (close * lot))
-    hint = `一手 ${lot} 股，按今天收盘价一手约 ${money(close * lot)} ${state.currency}，现金约够 ${lots} 手`
+    const head = lot > 1 ? `一手 ${lot} 股；` : ""
+    hint = `${head}如果下一个交易日按今天收盘价开盘，成交价约 ${acct.max_buy_price}，加上手续费，现金最多可买 ${acct.max_buy_quantity} 股`
   } else {
     hint = `持有 ${acct.quantity} 股，其中下一个交易日可卖 ${acct.sellable} 股`
   }

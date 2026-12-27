@@ -4,6 +4,8 @@ import json
 import re
 from datetime import date
 
+import pytest
+
 ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 BUY = {
@@ -41,6 +43,15 @@ def test_create_and_get(client):
     assert again == st
     listed = client.get("/api/replays").json()
     assert listed[0]["session_id"] == st["session_id"]
+
+
+def test_max_buy_quantity_includes_slippage_and_fees(client):
+    acct = create(client)["account"]
+    q, p = acct["max_buy_quantity"], float(acct["max_buy_price"])
+    # 估计成交价 = 收盘价加 0.05% 滑点后按分向上取整
+    assert p == pytest.approx(float(acct["close"]) * 1.0005, abs=0.01)
+    assert q > 0 and q % 100 == 0
+    assert q * p <= 300000 < (q + 100) * p
 
 
 def test_create_errors(client):

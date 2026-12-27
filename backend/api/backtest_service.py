@@ -30,6 +30,11 @@ from backend.strategies.indicators import REGISTRY
 from backend.strategies.rule_strategy import RuleStrategy, fund_plan_of
 
 MARKET_NAME = {"CN": " A 股", "US": "美股"}
+# config/fees.yaml 只有现行过户费（contracts/config-files.md）
+TRANSFER_FEE_CURRENT_FROM = date(2022, 4, 29)
+TRANSFER_FEE_NOTE = (
+    "2022-04-29 之前的过户费也按现行的成交金额 0.001% 计算，和当时的实际收费略有出入，金额很小"
+)
 
 
 @dataclass(frozen=True)
@@ -164,6 +169,8 @@ def prepare(
     uses_benchmark = any(c.indicator == "benchmark_above_sma" for c in definition.all_conditions())
     if uses_benchmark and benchmark is None:
         notes.append(f"本地没有基准 {bsym} 的数据，大盘过滤条件始终不满足")
+    if stock.market == "CN" and start < TRANSFER_FEE_CURRENT_FROM:
+        notes.append(TRANSFER_FEE_NOTE)
     effective = BacktestRequest(req.symbol, req.strategy_id, start, end, req.params, cash)
     return Setup(effective, stock, data, raw, definition, benchmark, bsym, bmarket, tuple(notes))
 

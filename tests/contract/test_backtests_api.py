@@ -62,6 +62,26 @@ def test_post_backtest_returns_contract_fields(client):
     assert res["markers"][0]["side"] == "BUY"
 
 
+def test_transfer_fee_note_before_2022(client):
+    old = client.post("/api/backtests", json={**BODY, "symbol": "300750.SZ", "start": "2018-06-11"})
+    assert any("过户费" in n for n in old.json()["result"]["summary"]["notes"])
+    new = client.post("/api/backtests", json=BODY).json()
+    assert not any("过户费" in n for n in new["result"]["summary"]["notes"])
+
+
+def test_rsi_sells_after_holding_days(client):
+    """RSI 迟迟不到超买线时，持有满 N 个交易日的第二天开盘卖出。"""
+    params = {"n": 2, "oversold": 20, "overbought": 95, "hold_days": 3}
+    body = {**BODY, "strategy_id": "builtin.rsi", "params": params}
+    res = client.post("/api/backtests", json=body).json()["result"]
+    days = [e["date"] for e in res["equity"]]
+    fills = res["fills"]
+    assert any(f["side"] == "SELL" for f in fills)
+    for buy, sell in zip(fills[::2], fills[1::2], strict=False):
+        assert (buy["side"], sell["side"]) == ("BUY", "SELL")
+        assert days.index(sell["date"]) - days.index(buy["date"]) == 4
+
+
 def test_no_trading_in_first_days_after_listing(client):
     """宁德时代 2018-06-11 上市，前 5 个交易日不设涨跌幅，这几天不交易（上市日来自股票池配置）。"""
     body = {"symbol": "300750.SZ", "strategy_id": "builtin.buy_hold", "start": "2018-06-11"}

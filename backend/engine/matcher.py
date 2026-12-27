@@ -145,6 +145,17 @@ def _slippage(ctx: MatchContext, day: date) -> Decimal:
     return rates.slippage
 
 
+def affordable(
+    ctx: MatchContext, cash: Decimal, ref_price: Decimal, day: date
+) -> tuple[int, Decimal]:
+    """按 ref_price 开盘价买入（加滑点、手续费）现金最多能买多少股，返回 (股数, 估计成交价)。"""
+    price = ceil_tick(ref_price * (1 + _slippage(ctx, day)), ctx.rules.price_tick)
+    qty = ctx.rules.buy_quantity(int(cash / price))
+    while qty > 0 and price * qty + _fees(ctx, Side.BUY, price, qty, day).total > cash:
+        qty -= ctx.rules.lot_size
+    return max(qty, 0), price
+
+
 def try_fill(order: Order, bar: Bar, account: Account, ctx: MatchContext) -> Outcome:
     is_buy = order.side == Side.BUY
     day = bar.date

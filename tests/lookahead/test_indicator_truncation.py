@@ -57,7 +57,7 @@ def check(data: SymbolData, bench: SymbolData, days: list[date], params: dict) -
 
 
 def test_state_indicators_same_on_truncated_data():
-    """持仓盈利、盈利回落只看当天收盘价和账户；截断前后同一天的值相同。"""
+    """持仓盈利、盈利回落、持有天数只看当天收盘价、账户和本轮记录；截断前后同一天的值相同。"""
     data = load_fixture("cn_600519_2024_q1", "600519.SH")
     acc = AccountSnapshot(
         cash=Decimal("100000"),
@@ -68,9 +68,9 @@ def test_state_indicators_same_on_truncated_data():
         equity=Decimal("0"),
         position_pct=Decimal("0"),
     )
-    st = RoundState(peak_profit=0.25)
+    st = RoundState(peak_profit=0.25, first_buy_day=data.dates[2])
     states = sorted(n for n, s in REGISTRY.items() if s.kind == "state")
-    assert states == ["peak_profit_drawdown", "profit_pct"]
+    assert states == ["holding_days", "peak_profit_drawdown", "profit_pct"]
     for day in data.dates[5::9]:
         full = IndicatorInput(data.view_at(day), None, acc, st)
         cut = IndicatorInput(truncated(data, day).view_at(day), None, acc, st)

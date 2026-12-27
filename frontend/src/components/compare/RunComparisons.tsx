@@ -1,7 +1,9 @@
-import { useMutation } from "@tanstack/react-query"
+import { useState, type ReactNode } from "react"
+import { useMutation, useQuery } from "@tanstack/react-query"
 
 import { api, type CompareRequest, type CompareResult, type Run } from "@/api/client"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 import { CompareTable } from "./CompareTable"
@@ -22,16 +24,25 @@ function Section({
   intro,
   action,
   mutation,
+  disabled,
+  children,
 }: {
   intro: string
   action: string
   mutation: ReturnType<typeof useMutation<CompareResult, Error, void>>
+  disabled?: boolean
+  children?: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-4 pt-3">
-      <div className="flex flex-wrap items-center gap-4">
-        <p className="max-w-2xl text-sm text-muted-foreground">{intro}</p>
-        <Button variant="outline" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
+      <p className="max-w-2xl text-sm text-muted-foreground">{intro}</p>
+      {children}
+      <div>
+        <Button
+          variant="outline"
+          onClick={() => mutation.mutate()}
+          disabled={mutation.isPending || disabled}
+        >
           {mutation.isPending ? "正在逐个回测…" : mutation.data ? "重新对比" : action}
         </Button>
       </div>
@@ -42,9 +53,31 @@ function Section({
 }
 
 /** 回测结果下方的两种对比：同样的买入换卖出规则；同一个策略换资金档数 */
-export function RunComparisons({ run, hasFundPlan }: { run: Run; hasFundPlan: boolean }) {
+export function RunComparisons({
+  run,
+  market,
+  hasFundPlan,
+}: {
+  run: Run
+  market: "CN" | "US" | undefined
+  hasFundPlan: boolean
+}) {
+  const variants = useQuery({ queryKey: ["exit-variants"], queryFn: api.exitVariants })
+  const usable = (variants.data ?? []).filter((v) => v.markets === "ALL" || v.markets === market)
+  const [unchecked, setUnchecked] = useState<Set<string>>(new Set())
+  const chosen = usable.filter((v) => !unchecked.has(v.id)).map((v) => v.id)
+
+  function toggle(id: string, on: boolean) {
+    setUnchecked((prev) => {
+      const next = new Set(prev)
+      if (on) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
   const exits = useMutation<CompareResult, Error, void>({
-    mutationFn: () => api.compareExits(requestOf(run)),
+    mutationFn: () => api.compareExits({ ...requestOf(run), exit_variants: chosen }),
   })
   const tiers = useMutation<CompareResult, Error, void>({
     mutationFn: () => api.compareTiers({ ...requestOf(run), tiers: [1, 3, 5] }),
@@ -57,10 +90,32 @@ export function RunComparisons({ run, hasFundPlan }: { run: Run; hasFundPlan: bo
       </TabsList>
       <TabsContent value="exits">
         <Section
-          intro="买入完全不变，只换卖出规则：涨 10% 卖、涨 30% 卖、分批卖、回落止盈、估值高位卖、一直不卖。用来回答“我是不是卖早了”。"
+          intro="买入完全不变，只换卖出规则，用来回答“我是不是卖早了”。勾选想比的卖法，至少选一种。"
           action="开始对比卖出规则"
           mutation={exits}
-        />
+          disabled={chosen.length === 0}
+        >
+          {variants.isError ? (
+            <p className="text-sm text-destructive">卖出规则列表读取失败：{variants.error.message}</p>
+          ) : (
+            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              {usable.map((v) => (
+                <label key={v.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={!unchecked.has(v.id)}
+                    onCheckedChange={(c) => toggle(v.id, c === true)}
+                  />
+                  {v.label}
+                </label>
+              ))}
+            </div>
+          )}
+          {market === "US" && (variants.data ?? []).length > usable.length && (
+            <p className="text-xs text-muted-foreground">
+              “估值回到高位再卖”需要市盈率数据，美股没有，所以不在列表里。
+            </p>
+          )}
+        </Section>
       </TabsContent>
       <TabsContent value="tiers">
         {hasFundPlan ? (

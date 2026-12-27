@@ -22,6 +22,7 @@ from backend.engine.matcher import (
     MatchContext,
     Reject,
     Wait,
+    affordable,
     to_dec,
     try_fill,
 )
@@ -136,6 +137,10 @@ class Engine:
     @property
     def finished(self) -> bool:
         return self.pos >= len(self.days) - 1
+
+    def affordable(self, ref_price: Decimal) -> tuple[int, Decimal]:
+        """现金按 ref_price 开盘买入最多能买多少股（含滑点、手续费），以及估计成交价。"""
+        return affordable(self.ctx, self.account.cash, ref_price, self.today)
 
     def step(self) -> bool:
         """推进一个交易日。没有更多交易日时返回 False。"""

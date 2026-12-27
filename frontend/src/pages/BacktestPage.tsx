@@ -229,7 +229,12 @@ function Results({ run, stock }: { run: Run; stock?: Stock }) {
 
       {run.kind === "BACKTEST" && (
         <section className="rounded-lg border bg-card p-4">
-          <RunComparisons key={run.run_id} run={run} hasFundPlan={!!r.fund_plan} />
+          <RunComparisons
+            key={run.run_id}
+            run={run}
+            market={stock?.market}
+            hasFundPlan={!!r.fund_plan}
+          />
         </section>
       )}
 
@@ -258,6 +263,47 @@ function Results({ run, stock }: { run: Run; stock?: Stock }) {
         运行编号 {run.run_id}，引擎版本 {run.engine_version}
       </p>
     </div>
+  )
+}
+
+/** 最近保存的回测，点一条就在右边重新打开，并把左边的设置换成当时那次的。 */
+function RecentRuns({ current }: { current: string | null }) {
+  const runs = useQuery({
+    queryKey: ["runs", "BACKTEST"],
+    queryFn: () => api.runs({ kind: "BACKTEST", limit: 8 }),
+  })
+  const items = runs.data ?? []
+  if (runs.isError || (runs.isSuccess && items.length === 0)) return null
+
+  return (
+    <section className="flex flex-col gap-2 border-t pt-4">
+      <h2 className="text-sm font-medium">最近回测</h2>
+      {runs.isLoading ? (
+        <p className="text-xs text-muted-foreground">加载中…</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {items.map((r) => (
+            <li key={r.run_id}>
+              <Link
+                to={`/backtest?run=${encodeURIComponent(r.run_id)}`}
+                aria-current={r.run_id === current ? "true" : undefined}
+                className="flex flex-col rounded-md px-2 py-1.5 text-xs hover:bg-muted aria-[current]:bg-muted"
+              >
+                <span className="flex justify-between gap-2">
+                  <span className="truncate font-medium">
+                    {r.symbol} · {r.strategy_name}
+                  </span>
+                  <span className="shrink-0 tabular-nums">{signedPct(r.total_return)}</span>
+                </span>
+                <span className="text-muted-foreground">
+                  {r.start} 至 {r.end}，比一直拿着 {signedPct(r.vs_buy_hold)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -348,6 +394,7 @@ export function BacktestPage() {
     },
     onSuccess: (r) => {
       queryClient.setQueryData(["run", r.run_id], r)
+      queryClient.invalidateQueries({ queryKey: ["runs", "BACKTEST"] })
       setFilledFrom(r.run_id)
       setSearch({ run: r.run_id })
     },
@@ -496,6 +543,8 @@ export function BacktestPage() {
         {(stocks.isError || strategies.isError) && (
           <p className="text-sm text-destructive">无法连接后台服务，请先启动接口</p>
         )}
+
+        <RecentRuns current={runId} />
       </aside>
 
       <main className="min-w-0">

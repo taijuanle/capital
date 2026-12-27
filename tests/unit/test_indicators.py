@@ -160,6 +160,18 @@ def test_peak_profit_drawdown():
     )
 
 
+def test_holding_days_counts_trading_days_since_first_buy():
+    d = _data([10, 10, 10, 10, 10])  # 2024-01-01 起 5 个交易日
+    acc = _account(100, "10")
+    first = RoundState(first_buy_day=date(2024, 1, 2))
+    _eq(_calc("holding_days", d, account=acc, state=first), [3])
+    # 买入当天为 0
+    today = RoundState(first_buy_day=date(2024, 1, 5))
+    _eq(_calc("holding_days", d, account=acc, state=today), [0])
+    _eq(_calc("holding_days", d, account=_account(0, None), state=first), [NAN])
+    _eq(_calc("holding_days", d, account=acc, state=RoundState()), [NAN])
+
+
 def test_every_indicator_has_a_value_test():
     tested = {
         "close",
@@ -175,5 +187,6 @@ def test_every_indicator_has_a_value_test():
         "pe_percentile",  # test_pe_percentile.py
         "profit_pct",
         "peak_profit_drawdown",
+        "holding_days",
     }
     assert set(REGISTRY) <= tested, f"新指标需要数值测试：{set(REGISTRY) - tested}"

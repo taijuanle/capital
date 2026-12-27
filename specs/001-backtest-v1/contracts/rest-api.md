@@ -62,7 +62,7 @@
 
 | 方法与路径 | 说明 |
 |---|---|
-| `GET /api/runs?kind&symbol&limit` | 运行记录列表 |
+| `GET /api/runs?kind&symbol&limit` | 运行记录列表，新的在前：`[{run_id, kind, created_at, symbol, start, end, strategy_id, strategy_name, total_return, vs_buy_hold, max_drawdown}]`；回测页的“最近回测”用 `kind=BACKTEST` |
 | `GET /api/runs/{run_id}` | 读取保存的结果，与首次返回的内容完全相同 |
 | `POST /api/runs/{run_id}/rerun` | 按原输入重算；返回新结果，附 `data_changed: bool` |
 
@@ -72,7 +72,8 @@
 |---|---|---|
 | `POST /api/compare/strategies` | `{symbol, start, end, initial_cash?, strategy_ids: []}`，1–10 个 | 一只股票对多个策略；市场不适用的策略跳过 |
 | `POST /api/compare/stocks` | `{symbols: [] \| "ALL_CN" \| "ALL_US", start, end, strategy_id, params?}` | 一个策略对多只股票；每只用本市场默认本金 |
-| `POST /api/compare/exits` | `{symbol, start, end, base_strategy_id, exit_variants: [...]}` | 买入规则固定，换卖出规则 |
+| `GET /api/compare/exit-variants` | — | 可选的卖出规则 `[{id, label, markets}]`，`markets` 为 `CN` 的只有 A 股能用 |
+| `POST /api/compare/exits` | `{symbol, start, end, base_strategy_id, exit_variants: [...]}` | 买入规则固定，换卖出规则；`exit_variants` 不给时跑全部 |
 | `POST /api/compare/tiers` | `{symbol, start, end, base_strategy_id, tiers: [1,3,5]}` | 资金分档对比 |
 
 都返回 `{parent_run_id, rows: [{run_id, label, metrics, vs_buy_hold, notes}], bias_warning, skipped: []}`，其中 `bias_warning` 固定返回“事后挑选龙头”的提醒文字，`skipped` 是没能跑的项和原因。多策略对比的行另带 `strategy_id`；多股票对比的行另带 `symbol, market, start_effective, late_start`，`late_start` 为 true 表示这只股票的数据晚于所选开始日。多股票对比的父记录 `symbol` 为空。
@@ -83,7 +84,7 @@
 |---|---|
 | `GET /api/replays` | 最近的重放会话；盲测且未结束的不返回股票和日期 |
 | `POST /api/replays` | `{symbol?, start?, random: bool, blind: bool, compare_strategy_id, initial_cash, seed?}`；random 为 true 时，以固定种子（返回给前端并保存）抽取起点，起点前后至少各留 250 个交易日；random 且不给 symbol 时连股票一起抽。compare_strategy_id 默认“我的方法（组合）” |
-| `GET /api/replays/{id}` | 当前状态：today、截至 today 的日线、账户、挂单、成交、日记 |
+| `GET /api/replays/{id}` | 当前状态：today、截至 today 的日线、账户、挂单、成交、日记。账户里的 `max_buy_quantity` 是假设下一个交易日按今天收盘价开盘、加滑点和手续费后现金最多能买的股数，`max_buy_price` 是对应的估计成交价 |
 | `POST /api/replays/{id}/orders` | 下单，body 同 OrderIntent。卖出且会亏损时，返回 409 和 `reference`（历史参考），确认后带 `confirm_loss=true` 再提交 |
 | `DELETE /api/replays/{id}/orders/{order_id}` | 撤单 |
 | `POST /api/replays/{id}/advance` | `{mode: "DAY" \| "DAYS" \| "UNTIL_FILL", n?}`；返回新增的日线、成交、阻挡和账户 |
