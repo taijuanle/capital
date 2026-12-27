@@ -97,6 +97,14 @@ uv run pytest tests/integration/test_buy_hold.py tests/lookahead -q
 | US7 | 规则页 | 复制“我的方法”，把卖出第一档改为 50%，保存后能在回测页选到并运行；删掉所有卖出条件后保存，会弹出确认 |
 | US8 | 说明页 | 每个策略都有规则、适用行情、参数、来源四部分 |
 
+页面流程（回测、重放、规则表单）可以自动跑一遍：
+
+```powershell
+cd frontend; npm run e2e; cd ..
+```
+
+它会先构建页面，再在 8010 端口单独起一个后端；运行记录写进临时数据库，开发服务器开着也不受影响。浏览器用 Windows 自带的 Edge。
+
 ## 6. 复现
 
 同一条运行记录打开 10 次：

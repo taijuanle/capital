@@ -1,3 +1,4 @@
+import threading
 from functools import lru_cache
 
 from backend.config import AppConfig, get_config
@@ -19,9 +20,17 @@ def repository() -> Repository:
     return Repository()
 
 
-@lru_cache(maxsize=1)
+_db: Database | None = None
+_db_lock = threading.Lock()
+
+
 def database() -> Database:
-    return Database(DB_PATH)
+    # 页面首次加载会同时发出多个请求；两个线程同时建表会冲突，所以只让一个线程打开
+    global _db
+    with _db_lock:
+        if _db is None:
+            _db = Database(DB_PATH)
+        return _db
 
 
 def run_store() -> RunStore:
