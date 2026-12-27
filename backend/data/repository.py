@@ -109,6 +109,10 @@ class SymbolData:
                     self._actions_by_day.setdefault(a["ex_date"], []).append(a)
         return self._actions_by_day.get(day, [])
 
+    def display_bars(self) -> pd.DataFrame:
+        """画图用的全部日线，含以最后一天为基准的前复权因子。不得交给决策来源。"""
+        return self._bars.copy()
+
     def view_at(self, day: date) -> HistoryView:
         """截至 day（含）的视图；day 不是交易日时取之前最近的交易日。"""
         pos = bisect.bisect_right(self._dates, day) - 1
@@ -142,9 +146,11 @@ class HistoryView:
         return self._cut(self._data._dates_np)
 
     def bars(self, n: int | None = None) -> pd.DataFrame:
+        """截至 today 的日线。前复权因子以数据最后一天为基准、含有之后的分红送股，所以不给。"""
         end = self._pos + 1
         start = 0 if n is None else max(0, end - n)
-        return self._data._bars.iloc[start:end].copy()
+        rows = self._data._bars.iloc[start:end]
+        return rows.drop(columns=["adj_factor_fwd"], errors="ignore").copy()
 
     def _cut(self, arr: np.ndarray) -> np.ndarray:
         return arr[: self._pos + 1]

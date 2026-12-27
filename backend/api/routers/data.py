@@ -130,7 +130,7 @@ def get_bars(
     if not repo.has(symbol, stock.market):
         raise ApiError(404, "NO_DATA", f"本地没有 {symbol} 的数据，请先更新数据")
     data = repo.load(symbol, stock.market)
-    df = data.view_at(data.last_date).bars()
+    df = data.display_bars()
     if start:
         df = df[df["date"] >= start]
     if end:

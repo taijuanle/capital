@@ -27,6 +27,7 @@ def _bars(n=30):
         }
     )
     df.loc[20:, "adj_factor_back"] = 1.1
+    df["adj_factor_fwd"] = df["adj_factor_back"] / df["adj_factor_back"].iloc[-1]
     return df
 
 
@@ -52,6 +53,12 @@ def test_truncated_data_gives_same_view(cut):
     b = SymbolData("X", full.iloc[: cut + 1].copy()).view_at(today)
     pd.testing.assert_frame_equal(a.bars(), b.bars())
     np.testing.assert_array_equal(a.close_adj, b.close_adj)
+
+
+def test_view_hides_forward_adjust_factor():
+    """前复权因子以最后一天为基准，含有之后的分红送股，决策时不能看到。"""
+    view = SymbolData("X", _bars()).view_at(date(2024, 1, 10))
+    assert "adj_factor_fwd" not in view.bars().columns
 
 
 def test_view_arrays_are_read_only():

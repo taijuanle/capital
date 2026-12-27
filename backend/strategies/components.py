@@ -45,18 +45,20 @@ class Evaluator:
             if any(math.isnan(x) for x in (a0, a1, b0, b1)):
                 return False
             if c.op == "cross_above":
-                return a0 <= b0 and a1 > b1
-            return a0 >= b0 and a1 < b1
+                return bool(a0 <= b0 and a1 > b1)
+            return bool(a0 >= b0 and a1 < b1)
         a = left[-1]
         b = right[-1] if isinstance(right, np.ndarray) else right
         if math.isnan(a) or math.isnan(b):
             return False
-        return {
-            ">": a > b,
-            ">=": a >= b,
-            "<": a < b,
-            "<=": a <= b,
-        }[c.op]
+        return bool(
+            {
+                ">": a > b,
+                ">=": a >= b,
+                "<": a < b,
+                "<=": a <= b,
+            }[c.op]
+        )
 
     def check_all(self, conds: list[Condition]) -> bool:
         return all(self.check(c) for c in conds)
