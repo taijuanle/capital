@@ -13,6 +13,7 @@ import { BlockedTable } from "@/components/trades/BlockedTable"
 import { FillsTable } from "@/components/trades/FillsTable"
 import { RoundTripsTable } from "@/components/trades/RoundTripsTable"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -171,6 +172,7 @@ function Results({ run, stock }: { run: Run; stock?: Stock }) {
     enabled: !!r.summary.start_effective,
   })
   const closed = r.round_trips.filter((x) => x.end_date).length
+  const [logScale, setLogScale] = useState(false)
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <Verdict run={run} stock={stock} />
@@ -189,10 +191,15 @@ function Results({ run, stock }: { run: Run; stock?: Stock }) {
             <span className="inline-block h-2.5 w-3 bg-strategy/25" />
             仓位占比
           </span>
+          <label className="ml-auto flex items-center gap-1.5" title="同样翻一倍在图上高度相同，适合看长时间、涨幅很大的曲线">
+            <Checkbox checked={logScale} onCheckedChange={(v) => setLogScale(v === true)} />
+            对数坐标
+          </label>
         </div>
         <EquityChart
           rows={r.equity}
           initialCash={Number(run.request.initial_cash) || Number(r.equity[0]?.equity)}
+          log={logScale}
         />
       </Panel>
 

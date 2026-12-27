@@ -259,7 +259,7 @@ function StocksForm({
           onClick={() => run.mutate()}
           disabled={run.isPending || (scope === "PICK" && picked.length === 0)}
         >
-          {run.isPending ? "运行中…" : "运行"}
+          {run.isPending ? "对比中…" : "开始对比"}
         </Button>
       </div>
       {scope === "PICK" && (
@@ -329,7 +329,7 @@ function StrategiesForm({
         </Field>
         <RangeFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
         <Button onClick={() => run.mutate()} disabled={run.isPending || ids.length === 0}>
-          {run.isPending ? "运行中…" : "运行"}
+          {run.isPending ? "对比中…" : "开始对比"}
         </Button>
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-2">

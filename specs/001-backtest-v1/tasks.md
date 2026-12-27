@@ -281,7 +281,7 @@ description: "股票回测模拟器第一版的任务清单"
 - [x] T115 [P] 写 `tests/integration/test_performance.py`：单股 6 年回测 < 5 秒（SC-005）
 - [x] T116 [P] 写 Playwright 页面流程测试 `frontend/tests/e2e/backtest.spec.ts`、`replay.spec.ts`、`rules.spec.ts`
 - [x] T117 让 `backend/api/main.py` 提供 `frontend/dist` 静态文件；写 `start.bat`（构建前端、启动后端、打开浏览器）
-- [ ] T118 [P] 页面视觉统一：按 frontend-design 技能检查配色、字体、间距；中文文案统一
+- [x] T118 [P] 页面视觉统一：按 frontend-design 技能检查配色、字体、间距；中文文案统一
 - [ ] T119 运行 code-review 技能审查全部代码，重点检查宪章原则 I、II、IV
 - [ ] T120 按 quickstart.md 从头到尾验证一遍；请使用者不看文档完成一次“选股票、选模板、改参数、运行、看诊断”并计时（SC-007）；更新 `docs/product-plan.md` 中与实现不一致的地方
 
