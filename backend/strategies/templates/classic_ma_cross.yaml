@@ -1,0 +1,32 @@
+id: builtin.ma_cross
+name: 双均线
+origin: BUILTIN
+market_scope: ALL
+version: 1
+
+params:
+  fast: {label: 短均线天数, type: int, default: 20, min: 2, max: 250}
+  slow: {label: 长均线天数, type: int, default: 60, min: 5, max: 500}
+
+entry:
+  all:
+    - indicator: sma
+      params: {n: "${fast}"}
+      op: ">="
+      value: {indicator: sma, params: {n: "${slow}"}}
+
+exit:
+  - when:
+      indicator: sma
+      params: {n: "${fast}"}
+      op: "<"
+      value: {indicator: sma, params: {n: "${slow}"}}
+    sell: {kind: POSITION_PERCENT, value: 1.0}
+
+sizing: {kind: TARGET_PERCENT, value: 1.0}
+
+guide:
+  rule: 短均线在长均线上方（或相等）时全仓持有；短均线跌到长均线下方时，第二天开盘全部卖出。
+  market_fit: 适合有明显、持续趋势的行情；在来回震荡的行情里会频繁买卖，反复被小幅亏损和手续费消耗。
+  params_text: 短均线 20 天、长均线 60 天。两者越短，信号越多越灵敏，也越容易被震荡骗；越长，信号越少，进出越慢。
+  source: je-suis-tm/quant-trading 的 “MACD Oscillator backtest.py”（短均线 ≥ 长均线时持有，否则空仓），只保留做多。

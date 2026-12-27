@@ -28,7 +28,8 @@ entry:                      # 建仓（第 1 档）
     - {indicator: drawdown_from_high, params: {years: ${lookback_years}}, op: ">=", value: ${drawdown_entry}}
 
 add:                        # 加仓（第 2 档起）；每档触发一次
-  rule: step                # step：比上一档买入价再跌 step；或 conditions：自定义条件
+  rule: step                # step：比上一档买入价再跌 step；conditions：自定义条件；
+                            # schedule：按 every（MONTH | WEEK）每个周期尝试一次，建仓也按周期（定投用）
   step: ${drawdown_step}
   any_extra:                # 额外的加仓条件，满足任一即可
     - {indicator: drop_in_days, params: {days: 5}, op: ">=", value: 0.15}
@@ -43,16 +44,18 @@ trailing_take_profit:       # 回落止盈，可为空
   drawdown_from_peak: 0.15
 
 stop_loss: null             # 止损，可为空；我的方法默认不设
+                            # 例：{kind: LOSS_PCT, value: 0.1}：每天收盘后挂止损单，触发价 = 平均成本 × (1 − 0.1)
 
 keep_base_position: 0.0     # 保留底仓比例；卖出时持仓不低于“本轮最大持仓 × 该比例”
 
 order:                      # 下单方式
   type: MARKET_OPEN         # MARKET_OPEN | LIMIT
-  limit_offset: 0.0         # LIMIT 时：相对信号日收盘价的偏移
+  limit_offset: 0.0         # LIMIT 时：买入限价 = 信号日收盘价 × (1 + 偏移)，卖出限价 = × (1 − 偏移)
   valid_days: 1
 
 sizing:                     # 每档买多少
-  kind: FUND_PLAN_TIER      # FUND_PLAN_TIER | AMOUNT | TARGET_PERCENT | SHARES
+  kind: FUND_PLAN_TIER      # FUND_PLAN_TIER | AMOUNT | TARGET_PERCENT | SHARES | INITIAL_PERCENT
+                            # INITIAL_PERCENT：每次按初始资金的 value 比例买入（定投用）；钱不够时不再下单
 
 fund_plan:
   tiers: 4
@@ -66,6 +69,15 @@ guide:                      # 说明页
   params_text: ……
   source: 使用者自己的交易方法，见 docs/product-plan.md 第 3 节
 ```
+
+## 判断顺序
+
+每天收盘后判断一次；有未完成的订单时当天不再下单。
+
+- 空仓：环境过滤和建仓条件都满足时买第 1 档。`entry` 为空表示无条件建仓。
+- 持仓：回落止盈 → 分批卖出（按顺序，前一步没触发时不看后面的步）→ 都没有卖出时，判断加仓并挂止损单。
+- 一轮从空仓买入开始，到再次空仓结束；分批卖出进度、档位、本轮最高盈利每轮重置。
+- 某一步卖出不足一手被拒时，记一条阻挡记录，这一步视为已处理，不再每天重复下单。
 
 ## 条件
 

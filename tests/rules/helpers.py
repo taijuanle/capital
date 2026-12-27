@@ -50,8 +50,28 @@ def sell_limit(n: int, price: str, **kw) -> OrderIntent:
     )
 
 
-def run_fixture(
-    fixture: str,
+def stop_loss(price: str, pct: str = "1", **kw) -> OrderIntent:
+    return OrderIntent(
+        Side.SELL, OrderType.STOP, QuantitySpec.position_percent(pct), stop_price=D(price), **kw
+    )
+
+
+def take_profit(price: str, pct: str = "1", **kw) -> OrderIntent:
+    return OrderIntent(
+        Side.SELL,
+        OrderType.TAKE_PROFIT,
+        QuantitySpec.position_percent(pct),
+        limit_price=D(price),
+        **kw,
+    )
+
+
+def blocks_of(result, order_id: str):
+    return [b.reason for b in result.blocked if b.order_id == order_id]
+
+
+def make_engine(
+    data,
     symbol: str,
     script: dict[date, list[OrderIntent]],
     *,
@@ -60,9 +80,8 @@ def run_fixture(
     list_date: date | None = None,
     start: date | None = None,
     end: date | None = None,
-):
+) -> Engine:
     cfg = get_config()
-    data = load_fixture(fixture, symbol)
     market = "US" if "." not in symbol else "CN"
     rules = CNRules(cfg.markets["CN"]) if market == "CN" else USRules(cfg.markets["US"])
     settings = EngineSettings(
@@ -74,5 +93,28 @@ def run_fixture(
         end=end or data.last_date,
         list_date=list_date,
     )
-    engine = Engine(settings, data, rules, cfg.fees, ScriptedSource(script))
-    return engine.run()
+    return Engine(settings, data, rules, cfg.fees, ScriptedSource(script))
+
+
+def run_fixture(
+    fixture: str,
+    symbol: str,
+    script: dict[date, list[OrderIntent]],
+    *,
+    board: str = "MAIN",
+    initial_cash: str | None = None,
+    list_date: date | None = None,
+    start: date | None = None,
+    end: date | None = None,
+):
+    data = load_fixture(fixture, symbol)
+    return make_engine(
+        data,
+        symbol,
+        script,
+        board=board,
+        initial_cash=initial_cash,
+        list_date=list_date,
+        start=start,
+        end=end,
+    ).run()

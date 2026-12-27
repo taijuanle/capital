@@ -100,24 +100,24 @@ description: "股票回测模拟器第一版的任务清单"
 
 ### Tests for User Story 1
 
-- [ ] T040 [P] [US1] 写 `tests/rules/test_stop_take_profit.py`：止损跳空低开时按开盘价成交；同日止损和止盈都满足时只执行止损；止盈限价卖出规则（research.md R7）
-- [ ] T041 [P] [US1] 写 `tests/rules/test_limit_down_suspension.py`：一字跌停卖不出并顺延；停牌日不成交，持仓按停牌前收盘价估值
-- [ ] T042 [P] [US1] 写 `tests/rules/test_odd_lot.py`：卖出后剩下的零股只能一次卖完；部分卖出数量必须是 100 的整数倍（data-model.md Lot）
-- [ ] T043 [P] [US1] 写 `tests/rules/test_corporate_actions.py`：茅台某个除息日现金增加、股数不变；英伟达 2024-06-10 持股乘 10、成本除以 10；除权日资金曲线没有跳水（data-model.md CorporateAction.cash_dividend_per_share）
-- [ ] T044 [P] [US1] 写 `tests/rules/test_us_rules.py`：1 股为单位、当天可卖、没有涨跌停
-- [ ] T045 [P] [US1] 写 `tests/rules/test_range_edges.py`：起始日早于上市日时，从上市后第一个交易日开始并在 summary.notes 中提示；数据缺失的交易日被跳过并在 notes 中列出；区间内没有任何成交时仍返回买入持有，notes 写“没有触发任何交易”
-- [ ] T046 [P] [US1] 写 `tests/integration/test_buy_hold.py`：4 只股票的买入持有收益与区间涨幅（扣成本）之差 < 0.01 个百分点（SC-001）
-- [ ] T047 [P] [US1] 写 `tests/lookahead/test_indicator_truncation.py`：指标库中每个指标在截断数据上的值与完整数据上的同日值完全相同（SC-004）
+- [x] T040 [P] [US1] 写 `tests/rules/test_stop_take_profit.py`：止损跳空低开时按开盘价成交；同日止损和止盈都满足时只执行止损；止盈限价卖出规则（research.md R7）
+- [x] T041 [P] [US1] 写 `tests/rules/test_limit_down_suspension.py`：一字跌停卖不出并顺延；停牌日不成交，持仓按停牌前收盘价估值
+- [x] T042 [P] [US1] 写 `tests/rules/test_odd_lot.py`：卖出后剩下的零股只能一次卖完；部分卖出数量必须是 100 的整数倍（data-model.md Lot）
+- [x] T043 [P] [US1] 写 `tests/rules/test_corporate_actions.py`：茅台某个除息日现金增加、股数不变；英伟达 2024-06-10 持股乘 10、成本除以 10；除权日资金曲线没有跳水（data-model.md CorporateAction.cash_dividend_per_share）
+- [x] T044 [P] [US1] 写 `tests/rules/test_us_rules.py`：1 股为单位、当天可卖、没有涨跌停
+- [x] T045 [P] [US1] 写 `tests/rules/test_range_edges.py`：起始日早于上市日时，从上市后第一个交易日开始并在 summary.notes 中提示；数据缺失的交易日被跳过并在 notes 中列出；区间内没有任何成交时仍返回买入持有，notes 写“没有触发任何交易”
+- [x] T046 [P] [US1] 写 `tests/integration/test_buy_hold.py`：4 只股票的买入持有收益与区间涨幅（扣成本）之差 < 0.01 个百分点（SC-001）
+- [x] T047 [P] [US1] 写 `tests/lookahead/test_indicator_truncation.py`：指标库中每个指标在截断数据上的值与完整数据上的同日值完全相同（SC-004）
 - [ ] T048 [P] [US1] 写 `tests/contract/test_backtests_api.py`：`POST /api/backtests`、`GET /api/runs/{id}` 的请求和返回字段符合 contracts/rest-api.md
 
 ### Implementation for User Story 1
 
-- [ ] T049 [US1] 在 `backend/engine/matcher.py` 加入 STOP、TAKE_PROFIT、跌停、停牌、过期处理
-- [ ] T050 [US1] 在 `backend/engine/account.py` 加入除权除息入账（现金分红、送转、拆股按比例调整批次）
-- [ ] T051 [US1] 在 `backend/engine/engine.py` 输出 DailySnapshot，并同时计算同区间买入持有的资金曲线（data-model.md DailySnapshot.benchmark_equity）
-- [ ] T052 [P] [US1] 实现 `backend/strategies/indicators.py`：登记机制和 close、sma、ema、rsi、atr、highest、lowest、benchmark_above_sma（TA-Lib，用后复权价，research.md R9）
-- [ ] T053 [US1] 实现 `backend/strategies/components.py`、`backend/strategies/rule_strategy.py`：把策略定义解释成 OrderIntent（contracts/strategy-definition.md）
-- [ ] T054 [P] [US1] 写 6 个经典策略定义：`backend/strategies/templates/classic_buy_hold.yaml`、`classic_dca.yaml`、`classic_ma_cross.yaml`、`classic_breakout.yaml`、`classic_rsi.yaml`、`classic_ma_market_filter.yaml`（判断逻辑参考 je-suis-tm，出处写在 guide.source）
+- [x] T049 [US1] 在 `backend/engine/matcher.py` 加入 STOP、TAKE_PROFIT、跌停、停牌、过期处理
+- [x] T050 [US1] 在 `backend/engine/account.py` 加入除权除息入账（现金分红、送转、拆股按比例调整批次）
+- [x] T051 [US1] 在 `backend/engine/engine.py` 输出 DailySnapshot，并同时计算同区间买入持有的资金曲线（data-model.md DailySnapshot.benchmark_equity）
+- [x] T052 [P] [US1] 实现 `backend/strategies/indicators.py`：登记机制和 close、sma、ema、rsi、atr、highest、lowest、benchmark_above_sma（TA-Lib，用后复权价，research.md R9）
+- [x] T053 [US1] 实现 `backend/strategies/components.py`、`backend/strategies/rule_strategy.py`：把策略定义解释成 OrderIntent（contracts/strategy-definition.md）
+- [x] T054 [P] [US1] 写 6 个经典策略定义：`backend/strategies/templates/classic_buy_hold.yaml`、`classic_dca.yaml`、`classic_ma_cross.yaml`、`classic_breakout.yaml`、`classic_rsi.yaml`、`classic_ma_market_filter.yaml`（判断逻辑参考 je-suis-tm，出处写在 guide.source）
 - [ ] T055 [P] [US1] 实现 `backend/analysis/metrics.py`：产品方案第 9 节的通用指标及白话解释，借助 QuantStats（data-model.md Metrics）
 - [ ] T056 [P] [US1] 实现 `backend/analysis/roundtrips.py`：按轮统计，加权平均成本（data-model.md RoundTrip.avg_cost、RoundTrip.max_floating_loss_pct、RoundTrip.longest_underwater_days）
 - [ ] T057 [US1] 实现 `backend/storage/db.py`、`backend/storage/runs.py`：DuckDB 表 `runs`，保存策略快照、配置快照、数据版本和结果（data-model.md Run.data_version、Run.config_snapshot）

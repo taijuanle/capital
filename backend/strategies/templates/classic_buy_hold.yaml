@@ -1,0 +1,17 @@
+id: builtin.buy_hold
+name: 买入持有
+origin: BUILTIN
+market_scope: ALL
+version: 1
+
+params: {}
+
+entry: {}
+
+sizing: {kind: TARGET_PERCENT, value: 1.0}
+
+guide:
+  rule: 区间第一天开盘用全部资金买入，一直持有到区间结束，中间不做任何操作；分红留作现金，送转和拆股按比例增加股数。
+  market_fit: 适合长期向上的股票。所有其他策略都拿它做参照：一个策略如果长期跑不赢买入持有，多做的买卖就是在添乱。
+  params_text: 没有参数。
+  source: 通用的基准做法。

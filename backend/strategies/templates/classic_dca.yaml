@@ -1,0 +1,22 @@
+id: builtin.dca
+name: 定投
+origin: BUILTIN
+market_scope: ALL
+version: 1
+
+params:
+  monthly_pct: {label: 每月投入初始资金的比例, type: percent, default: 0.02, min: 0.005, max: 0.5}
+
+entry: {}
+
+add:
+  rule: schedule
+  every: MONTH
+
+sizing: {kind: INITIAL_PERCENT, value: "${monthly_pct}"}
+
+guide:
+  rule: 区间第一天买入一份，之后每个月第一个交易日收盘后再买一份，每份是初始资金的固定比例；不卖出，钱用完为止。
+  market_fit: 适合长期向上但波动大的股票，用时间分散买入价格；在长期下跌的股票上会一路摊低成本却一直亏。
+  params_text: 每月投入比例 2% 表示每月投入初始资金的 2%，大约 50 个月投完。比例太小，前期大部分资金闲置；太大，很快投完，和一次买入差别不大。A 股一次至少买一手（100 股），像贵州茅台这样一手要十几万元的股票，每月的钱不够一手时那个月就买不进，需要把比例调高。
+  source: 通用的定期定额投资做法。

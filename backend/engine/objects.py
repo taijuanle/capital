@@ -146,6 +146,7 @@ class DailySnapshot:
     market_value: Decimal
     equity: Decimal
     position_pct: Decimal
+    buy_hold_equity: Decimal | None = None
 
 
 @dataclass(frozen=True)

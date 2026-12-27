@@ -20,6 +20,17 @@ class MarketInfo:
 
 
 @dataclass(frozen=True)
+class StartContext:
+    """区间第一个交易日开盘前。history 只到前一个交易日，区间从数据首日开始时为 None。"""
+
+    first_day: date
+    history: Any
+    account: AccountSnapshot
+    market: MarketInfo
+    benchmark: Any = None
+
+
+@dataclass(frozen=True)
 class DayContext:
     today: date
     history: Any  # backend.data.repository.HistoryView：只含 today 及以前
@@ -30,7 +41,9 @@ class DayContext:
 
 
 class DecisionSource(Protocol):
-    def on_start(self, ctx: DayContext) -> None: ...
+    def on_start(self, ctx: StartContext) -> list[OrderIntent] | None:
+        """返回的订单在区间第一个交易日生效。"""
+        ...
 
     def on_day_close(self, ctx: DayContext) -> list[OrderIntent]: ...
 

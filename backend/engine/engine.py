@@ -12,8 +12,9 @@ from typing import Any
 
 from backend.config import FeeTable
 from backend.engine.account import Account
+from backend.engine.buy_hold import BuyHoldSource
 from backend.engine.constants import BLOCK_REASON_TEXT, BlockReason, OrderType, Side, Status
-from backend.engine.interfaces import DayContext, DecisionSource, MarketInfo
+from backend.engine.interfaces import DayContext, DecisionSource, MarketInfo, StartContext
 from backend.engine.matcher import (
     Bar,
     Filled,
@@ -94,6 +95,7 @@ class Engine:
         *,
         benchmark: Any = None,
         fund_plan: Any = None,
+        with_buy_hold: bool = True,
     ):
         self.settings = settings
         self.data = data
@@ -123,6 +125,11 @@ class Engine:
             data.index_of(settings.list_date) if settings.list_date is not None else None
         )
         self._check_coverage()
+        self._buy_hold = (
+            Engine(settings, data, rules, fee_table, BuyHoldSource(), with_buy_hold=False)
+            if with_buy_hold
+            else None
+        )
 
     # ---- 公开方法 ----
 
@@ -138,16 +145,24 @@ class Engine:
         """推进一个交易日。没有更多交易日时返回 False。"""
         if self.finished:
             return False
+        if self.pos == -1:
+            self._start()
+        if self._buy_hold is not None:
+            self._buy_hold.step()
         self.pos += 1
         day = self.days[self.pos]
         bar = Bar.from_row(self.data.bar(day))
         self._apply_actions(day)
+        n_fills, n_blocked = len(self.fills), len(self.blocked)
         self._match_day(bar)
-        snap = self._snapshot(bar)
-        intents = self.source.on_day_close(self._context(day, bar))
-        for intent in intents:
+        self._snapshot(bar)
+        ctx = self._context(day, bar)
+        self._notify(ctx, self.fills[n_fills:], self.blocked[n_blocked:])
+        for intent in self.source.on_day_close(ctx):
             self.submit(intent, day)
-        return snap is not None
+        if self.finished and not self.fills:
+            self.notes.append("没有触发任何交易")
+        return True
 
     def run(self) -> RunResult:
         while self.step():
@@ -167,7 +182,7 @@ class Engine:
             final_quantity=self.account.quantity,
         )
 
-    def submit(self, intent: OrderIntent, today: date) -> Order:
+    def submit(self, intent: OrderIntent, today: date, active_from: date | None = None) -> Order:
         self._order_seq += 1
         order = Order(
             order_id=f"O{self._order_seq:04d}",
@@ -176,7 +191,7 @@ class Engine:
             order_type=intent.order_type,
             quantity_spec=intent.quantity,
             created_on=today,
-            active_from=next_session(self.rules.calendar, today),
+            active_from=active_from or next_session(self.rules.calendar, today),
             valid_days=max(1, intent.valid_days),
             limit_price=intent.limit_price,
             stop_price=intent.stop_price,
@@ -198,6 +213,43 @@ class Engine:
         return False
 
     # ---- 内部 ----
+
+    def _market_info(self) -> MarketInfo:
+        return MarketInfo(self.settings.market, self.rules.lot_size, self.rules.settlement_days)
+
+    def _start(self) -> None:
+        if not self.days:
+            return
+        first = self.days[0]
+        i = self.data.index_of(first)
+        prev = self.data.dates[i - 1] if i else None
+        ctx = StartContext(
+            first_day=first,
+            history=self.data.view_at(prev) if prev else None,
+            account=self.account.snapshot(first, ZERO),
+            market=self._market_info(),
+            benchmark=self._benchmark_view(prev) if prev else None,
+        )
+        for intent in self.source.on_start(ctx) or []:
+            self.submit(intent, prev or first, active_from=first)
+
+    def _benchmark_view(self, day: date):
+        if self.benchmark is None:
+            return None
+        try:
+            return self.benchmark.view_at(day)
+        except ValueError:
+            return None
+
+    def _notify(self, ctx: DayContext, fills: list[Fill], blocked: list[BlockedEvent]) -> None:
+        on_fill = getattr(self.source, "on_fill", None)
+        on_blocked = getattr(self.source, "on_blocked", None)
+        if on_fill:
+            for f in fills:
+                on_fill(f, ctx)
+        if on_blocked:
+            for b in blocked:
+                on_blocked(b, ctx)
 
     def _check_coverage(self) -> None:
         if not self.days:
@@ -346,6 +398,9 @@ class Engine:
             market_value=mv,
             equity=eq,
             position_pct=(mv / eq) if eq > 0 else ZERO,
+            buy_hold_equity=(
+                self._buy_hold.snapshots[-1].equity if self._buy_hold is not None else None
+            ),
         )
         self.snapshots.append(snap)
         return snap
@@ -356,8 +411,6 @@ class Engine:
             history=self.data.view_at(day),
             account=self.account.snapshot(day, bar.close),
             open_orders=tuple(o for o in self.orders if o.is_active()),
-            market=MarketInfo(
-                self.settings.market, self.rules.lot_size, self.rules.settlement_days
-            ),
-            benchmark=self.benchmark.view_at(day) if self.benchmark is not None else None,
+            market=self._market_info(),
+            benchmark=self._benchmark_view(day),
         )

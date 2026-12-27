@@ -1,0 +1,30 @@
+id: builtin.breakout
+name: 通道突破
+origin: BUILTIN
+market_scope: ALL
+version: 1
+
+params:
+  entry_days: {label: 突破前多少天的高点, type: int, default: 20, min: 5, max: 250}
+  exit_days: {label: 跌破前多少天的低点, type: int, default: 10, min: 3, max: 250}
+
+entry:
+  all:
+    - indicator: close
+      op: ">"
+      value: {indicator: highest, params: {n: "${entry_days}", field: high, offset: 1}}
+
+exit:
+  - when:
+      indicator: close
+      op: "<"
+      value: {indicator: lowest, params: {n: "${exit_days}", field: low, offset: 1}}
+    sell: {kind: POSITION_PERCENT, value: 1.0}
+
+sizing: {kind: TARGET_PERCENT, value: 1.0}
+
+guide:
+  rule: 收盘价高于前 20 个交易日的最高价时，第二天开盘全仓买入；收盘价低于前 10 个交易日的最低价时，第二天开盘全部卖出。
+  market_fit: 适合突破后能走出一段大趋势的股票；在区间震荡中会经常“假突破”，买在高点又很快卖出。
+  params_text: 突破天数越短，进场越早也越容易假突破；跌破天数越短，离场越快，能保住利润但也容易被正常回调洗出去。
+  source: 唐奇安通道（Richard Donchian），海龟交易法则的入场 20 日、离场 10 日规则。

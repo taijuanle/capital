@@ -21,6 +21,12 @@ def _readonly(a: np.ndarray) -> np.ndarray:
     return a
 
 
+def _readonly_dates(days: list[date]) -> np.ndarray:
+    a = np.array(days, dtype="datetime64[D]")
+    a.flags.writeable = False
+    return a
+
+
 class SymbolData:
     """一只股票的全部清洗数据。只能通过 view_at() 取得截至某天的视图。"""
 
@@ -34,6 +40,7 @@ class SymbolData:
         self.symbol = symbol
         self._bars = bars.reset_index(drop=True)
         self._dates: list[date] = list(self._bars["date"])
+        self._dates_np = _readonly_dates(self._dates)
         f = self._bars["adj_factor_back"].to_numpy(dtype=float)
         self._close_adj = _readonly(self._bars["close"].to_numpy(dtype=float) * f)
         self._high_adj = _readonly(self._bars["high"].to_numpy(dtype=float) * f)
@@ -94,6 +101,14 @@ class HistoryView:
 
     def __len__(self) -> int:
         return self._pos + 1
+
+    @property
+    def dates(self) -> list[date]:
+        return self._data._dates[: self._pos + 1]
+
+    @property
+    def dates_np(self) -> np.ndarray:
+        return self._cut(self._data._dates_np)
 
     def bars(self, n: int | None = None) -> pd.DataFrame:
         end = self._pos + 1

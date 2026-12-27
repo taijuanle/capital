@@ -1,0 +1,38 @@
+id: builtin.ma_market_filter
+name: 均线加大盘过滤
+origin: BUILTIN
+market_scope: ALL
+version: 1
+
+params:
+  fast: {label: 短均线天数, type: int, default: 20, min: 2, max: 250}
+  slow: {label: 长均线天数, type: int, default: 60, min: 5, max: 500}
+  market_days: {label: 大盘均线天数, type: int, default: 200, min: 20, max: 500}
+
+environment:
+  - {indicator: benchmark_above_sma, params: {n: "${market_days}"}, op: ">=", value: 1}
+
+entry:
+  all:
+    - indicator: sma
+      params: {n: "${fast}"}
+      op: ">="
+      value: {indicator: sma, params: {n: "${slow}"}}
+
+exit:
+  - when:
+      any:
+        - indicator: sma
+          params: {n: "${fast}"}
+          op: "<"
+          value: {indicator: sma, params: {n: "${slow}"}}
+        - {indicator: benchmark_above_sma, params: {n: "${market_days}"}, op: "<", value: 1}
+    sell: {kind: POSITION_PERCENT, value: 1.0}
+
+sizing: {kind: TARGET_PERCENT, value: 1.0}
+
+guide:
+  rule: 只有大盘（A 股看沪深 300，美股看 SPY）在 200 日均线上方时才买入，买入条件同双均线；短均线跌破长均线，或大盘跌到 200 日均线下方，第二天开盘全部卖出。
+  market_fit: 想在大熊市里少挨跌的人。代价是大盘来回穿越 200 日均线时会多次进出，牛市初期也会晚一步进场。
+  params_text: 大盘均线天数越长，过滤越慢越稳；越短，反应越快但进出更频繁。
+  source: Mebane Faber, “A Quantitative Approach to Tactical Asset Allocation”（2007）的长期均线择时；个股部分同双均线。

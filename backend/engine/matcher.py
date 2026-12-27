@@ -216,7 +216,8 @@ def _fill_buy(order, bar, account, ctx, price, slip_cost) -> Outcome:
         qty -= lot
     if qty <= 0:
         return Reject(BlockReason.INSUFFICIENT_CASH, f"现金 {account.cash:.2f} 不够买一手")
-    if qty < planned:
+    # 按目标仓位买入本来就是“最多买到”，扣掉手续费后少一手不算阻挡
+    if qty < planned and order.quantity_spec.kind != QuantityKind.TARGET_PERCENT:
         reduced = (BlockReason.INSUFFICIENT_CASH, "现金不足，按可买数量成交", planned, qty)
     return Filled(price, qty, _fees(ctx, Side.BUY, price, qty, bar.date), slip_cost * qty, reduced)
 

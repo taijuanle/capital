@@ -215,7 +215,7 @@ FundPlanState 记录：本轮已用档数、每档实际投入金额。一轮清
 
 ### DailySnapshot 每日记录
 
-date、close、cash、market_value、equity、position_pct、benchmark_equity（同区间买入持有）。
+date、close、cash、quantity、market_value、equity、position_pct、buy_hold_equity（同区间买入持有：首日开盘全仓买入，同样的撮合、费用和除权规则）。
 
 ## 4. 决策来源层
 
