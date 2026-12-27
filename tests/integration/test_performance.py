@@ -1,0 +1,34 @@
+"""性能（SC-005）：单只股票 6 年回测，从读数据到出结果不超过 5 秒。"""
+
+import time
+from datetime import date
+
+import pytest
+
+from backend.api.backtest_service import BacktestRequest, run_backtest
+from backend.config import get_config
+from backend.data.repository import Repository
+
+pytestmark = pytest.mark.data
+
+LIMIT_SECONDS = 5.0
+
+
+@pytest.mark.parametrize(
+    ("symbol", "market", "strategy_id"),
+    [
+        ("600519.SH", "CN", "tpl.my_method"),
+        ("300750.SZ", "CN", "builtin.ma_market_filter"),
+        ("NVDA", "US", "tpl.my_method"),
+    ],
+)
+def test_six_year_backtest_under_five_seconds(symbol, market, strategy_id):
+    cfg, repo = get_config(), Repository()
+    if not repo.has(symbol, market):
+        pytest.skip(f"本地缺少 {symbol} 的数据")
+    req = BacktestRequest(symbol, strategy_id, date(2020, 8, 3), date(2026, 7, 31), {}, None)
+    t0 = time.perf_counter()
+    _, result, _ = run_backtest(req, cfg, repo, None)
+    elapsed = time.perf_counter() - t0
+    assert result["equity"], "应当有逐日记录"
+    assert elapsed < LIMIT_SECONDS, f"{symbol} {strategy_id} 用了 {elapsed:.2f} 秒"
