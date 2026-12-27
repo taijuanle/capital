@@ -20,9 +20,11 @@ from backend.storage.runs import RunRecord, RunStore
 from backend.storage.serialize import build_result
 from backend.strategies import catalog
 from backend.strategies.definition import StrategyError, resolve, warnings
-from backend.strategies.rule_strategy import RuleStrategy
+from backend.strategies.indicators import REGISTRY
+from backend.strategies.rule_strategy import RuleStrategy, fund_plan_of
 
 BENCHMARK = {"CN": "000300.SH", "US": "SPY"}
+MARKET_NAME = {"CN": " A 股", "US": "美股"}
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,14 @@ def _rules(cfg: AppConfig, market: str):
     return CNRules(cfg.markets["CN"]) if market == "CN" else USRules(cfg.markets["US"])
 
 
+def _scope_message(d) -> str:
+    market = MARKET_NAME[d.market_scope]
+    msg = f"策略“{d.name}”只适用于{market}"
+    if any(REGISTRY[c.indicator].markets == "CN" for c in d.all_conditions()):
+        msg += "：美股没有估值数据，请改用按价格判断的模板，例如“低位分批建仓”"
+    return msg
+
+
 def run_backtest(
     req: BacktestRequest,
     cfg: AppConfig,
@@ -91,9 +101,7 @@ def run_backtest(
     except StrategyError as e:
         raise ApiError(400, "INVALID_PARAMS", str(e)) from e
     if definition.market_scope not in ("ALL", stock.market):
-        raise ApiError(
-            400, "MARKET_SCOPE", f"策略“{definition.name}”只适用于 {definition.market_scope}"
-        )
+        raise ApiError(400, "MARKET_SCOPE", _scope_message(definition))
 
     data = repo.load(req.symbol, stock.market)
     start = req.start or date.fromisoformat(str(cfg.defaults.default_range["start"]))
@@ -126,6 +134,7 @@ def run_backtest(
         cfg.fees,
         RuleStrategy(definition),
         benchmark=benchmark,
+        fund_plan=fund_plan_of(definition),
     )
     r = engine.run()
     rounds = build_round_trips(r.fills, r.snapshots, r.actions)
@@ -148,6 +157,8 @@ def run_backtest(
         orders=r.orders,
         rounds=rounds,
         metrics=ms,
+        fund_plan=engine.fund_plan.plan if engine.fund_plan else None,
+        tier_rounds=engine.fund_plan.rounds() if engine.fund_plan else None,
     )
     data_version = {req.symbol: repo.data_version(req.symbol, stock.market)}
     if benchmark is not None:

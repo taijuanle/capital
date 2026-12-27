@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router"
 import { api, type ParamDef, type Run, type Stock, type StrategySummary } from "@/api/client"
 import { EquityChart } from "@/components/charts/EquityChart"
 import { KChart } from "@/components/charts/KChart"
+import { FundPlanPanel } from "@/components/metrics/FundPlanPanel"
 import { MetricCards } from "@/components/metrics/MetricCards"
 import { BlockedTable } from "@/components/trades/BlockedTable"
 import { FillsTable } from "@/components/trades/FillsTable"
@@ -15,7 +16,10 @@ import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
@@ -24,6 +28,12 @@ import { signedPct, toneOf } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 const DEFAULT_CASH = { CN: "300000", US: "30000" } as const
+
+const STRATEGY_GROUPS = [
+  ["BUILTIN", "经典策略"],
+  ["TEMPLATE", "我的方法模板"],
+  ["USER", "我的规则"],
+] as const
 
 /** 百分比参数在界面上按“%”填写，提交时换回小数 */
 function toInput(def: ParamDef, v: unknown) {
@@ -198,6 +208,12 @@ function Results({ run, stock }: { run: Run; stock?: Stock }) {
         <MetricCards strategy={r.metrics.strategy} buyHold={r.metrics.buy_hold} />
       </Panel>
 
+      {r.fund_plan && (
+        <Panel title="资金计划使用情况">
+          <FundPlanPanel plan={r.fund_plan} fills={r.fills} />
+        </Panel>
+      )}
+
       <section className="rounded-lg border bg-card p-4">
         <Tabs defaultValue="fills">
           <TabsList>
@@ -361,11 +377,21 @@ export function BacktestPage() {
               <SelectValue placeholder={strategies.isLoading ? "加载中…" : "选择策略"} />
             </SelectTrigger>
             <SelectContent>
-              {usable.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                </SelectItem>
-              ))}
+              {STRATEGY_GROUPS.map(([origin, label], i) => {
+                const items = usable.filter((s) => s.origin === origin)
+                if (items.length === 0) return null
+                return (
+                  <SelectGroup key={origin}>
+                    {i > 0 && <SelectSeparator />}
+                    <SelectLabel>{label}</SelectLabel>
+                    {items.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )
+              })}
             </SelectContent>
           </Select>
           {strategy && (

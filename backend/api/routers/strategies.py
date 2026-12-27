@@ -24,10 +24,23 @@ def _summary(raw: dict) -> dict:
     }
 
 
+FIRST = [
+    "builtin.buy_hold",
+    "tpl.my_method",
+    "tpl.old_habit",
+    "tpl.low_scale_in",
+    "tpl.valuation_low",
+    "tpl.crash_add",
+    "tpl.scale_out",
+    "tpl.trailing_tp",
+]
+
+
 @router.get("/strategies")
 def list_strategies():
     rows = [_summary(raw) for raw in catalog.builtin_raw().values()]
-    return sorted(rows, key=lambda r: r["id"] != "builtin.buy_hold")
+    order = {sid: i for i, sid in enumerate(FIRST)}
+    return sorted(rows, key=lambda r: order.get(r["id"], len(FIRST)))
 
 
 @router.get("/strategies/{strategy_id}")

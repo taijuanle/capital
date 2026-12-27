@@ -6,7 +6,7 @@ from decimal import Decimal
 from backend.config import get_config
 from backend.engine.constants import OrderType, Side
 from backend.engine.engine import Engine, EngineSettings
-from backend.engine.objects import OrderIntent, QuantitySpec
+from backend.engine.objects import FundPlan, OrderIntent, QuantitySpec
 from backend.market.cn import CNRules
 from backend.market.us import USRules
 from backend.strategies.base import DayContext
@@ -80,6 +80,7 @@ def make_engine(
     list_date: date | None = None,
     start: date | None = None,
     end: date | None = None,
+    fund_plan: FundPlan | None = None,
 ) -> Engine:
     cfg = get_config()
     market = "US" if "." not in symbol else "CN"
@@ -93,7 +94,7 @@ def make_engine(
         end=end or data.last_date,
         list_date=list_date,
     )
-    return Engine(settings, data, rules, cfg.fees, ScriptedSource(script))
+    return Engine(settings, data, rules, cfg.fees, ScriptedSource(script), fund_plan=fund_plan)
 
 
 def run_fixture(
@@ -106,6 +107,7 @@ def run_fixture(
     list_date: date | None = None,
     start: date | None = None,
     end: date | None = None,
+    fund_plan: FundPlan | None = None,
 ):
     data = load_fixture(fixture, symbol)
     return make_engine(
@@ -117,4 +119,5 @@ def run_fixture(
         list_date=list_date,
         start=start,
         end=end,
+        fund_plan=fund_plan,
     ).run()

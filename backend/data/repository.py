@@ -51,6 +51,28 @@ class SymbolData:
         if valuation is not None and not valuation.empty:
             v = self._bars[["date"]].merge(valuation[["date", "pe_ttm", "pb_mrq"]], how="left")
             self._valuation = v.reset_index(drop=True)
+        self._percentiles: dict[tuple[str, int, int], np.ndarray] = {}
+
+    def valuation_percentile(self, field: str, window: int, min_samples: int) -> np.ndarray:
+        """每天的估值在此前 window 个交易日（含当天）有效值里的分位。
+
+        第 i 天的值只用第 i 天及以前的数据，所以整段算一次后按日截取不会用到未来。
+        只统计大于 0 的值；当天无效或有效样本少于 min_samples 时为 NaN。
+        """
+        key = (field, window, min_samples)
+        if key not in self._percentiles:
+            n = len(self._dates)
+            out = np.full(n, np.nan)
+            if self._valuation is not None:
+                v = self._valuation[field].to_numpy(dtype=float)
+                ok = v > 0  # NaN 比较结果为 False
+                for i in np.flatnonzero(ok):
+                    lo = max(0, i - window + 1)
+                    sample = v[lo : i + 1][ok[lo : i + 1]]
+                    if len(sample) >= min_samples:
+                        out[i] = np.count_nonzero(sample <= v[i]) / len(sample)
+            self._percentiles[key] = _readonly(out)
+        return self._percentiles[key]
 
     @property
     def dates(self) -> list[date]:
@@ -137,6 +159,9 @@ class HistoryView:
     @property
     def close(self) -> float:
         return float(self._data._bars["close"].iat[self._pos])
+
+    def valuation_percentile(self, field: str, window: int, min_samples: int) -> np.ndarray:
+        return self._cut(self._data.valuation_percentile(field, window, min_samples))
 
     def valuation(self, n: int | None = None) -> pd.DataFrame | None:
         v = self._data._valuation

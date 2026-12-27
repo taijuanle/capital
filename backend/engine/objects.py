@@ -152,6 +152,23 @@ class DailySnapshot:
 
 
 @dataclass(frozen=True)
+class FundPlan:
+    """资金计划（data-model.md FundPlan），撮合买单时由 fund_plan.FundPlanState 检查。"""
+
+    tiers: int
+    tier_weights: tuple[Decimal, ...]
+    reserve_cash_pct: Decimal = Decimal("0")
+    base_on: str = "EQUITY_AT_ROUND_START"
+
+
+@dataclass(frozen=True)
+class TierUse:
+    tier: int
+    date: date
+    amount: Decimal  # 成交金额 + 费用
+
+
+@dataclass(frozen=True)
 class ActionEvent:
     """持仓期间实际发生的除权除息。"""
 

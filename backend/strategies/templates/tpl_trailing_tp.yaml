@@ -1,0 +1,24 @@
+id: tpl.trailing_tp
+name: 回落止盈
+origin: TEMPLATE
+market_scope: ALL
+version: 1
+
+params:
+  activate: {label: 盈利超过多少后开始盯, type: percent, default: 0.30, min: 0.05, max: 5}
+  drawdown: {label: 从最高盈利回落多少卖出, type: percent, default: 0.15, min: 0.02, max: 1}
+
+entry: {}
+reentry: false
+
+trailing_take_profit:
+  activate_profit: "${activate}"
+  drawdown_from_peak: "${drawdown}"
+
+sizing: {kind: TARGET_PERCENT, value: 1.0}
+
+guide:
+  rule: 为了单独看卖出规则的效果，区间第一天全仓买入，之后不再买。持仓盈利曾经超过 30% 之后，盈利从最高点回落 15 个百分点时全部卖出；例如最高赚到 80%，回落到 65% 时卖出。盈利从没超过 30% 时一直持有。
+  market_fit: 适合有趋势的大涨行情，让利润一直跑，直到趋势明显转弱才走。在大起大落的股票上，回落 15 个百分点可能只是正常波动，会被洗出去。
+  params_text: 回落幅度越小，卖得越早、越接近高点，但越容易被正常波动洗出；越大，越能拿住，但卖出时回吐的利润越多。
+  source: 常见的移动止盈做法；用在使用者自己的方法里，见产品方案第 7 节。

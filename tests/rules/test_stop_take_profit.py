@@ -42,12 +42,13 @@ def test_stop_intraday_fills_at_stop_price():
     assert s.price == D("624.68")
 
 
-def test_stop_not_touched_waits():
+def test_stop_not_touched_expires_without_block():
+    # 止损单每天重挂，没触发就过期是常态，不记阻挡
     r = run(stop_loss("600", valid_days=1))
     assert sells(r) == []
     stop = r.orders[1]
     assert stop.status == Status.EXPIRED
-    assert blocks_of(r, stop.order_id) == [BlockReason.EXPIRED]
+    assert blocks_of(r, stop.order_id) == []
 
 
 def test_take_profit_fills_at_target():

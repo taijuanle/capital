@@ -29,10 +29,11 @@ entry:                      # 建仓（第 1 档）
 
 add:                        # 加仓（第 2 档起）；每档触发一次
   rule: step                # step：比上一档买入价再跌 step；conditions：自定义条件；
+                            # indicator_step：indicator 指标比上一档下单时再低 step（估值分位加仓用）；
                             # schedule：按 every（MONTH | WEEK）每个周期尝试一次，建仓也按周期（定投用）
   step: ${drawdown_step}
-  any_extra:                # 额外的加仓条件，满足任一即可
-    - {indicator: drop_in_days, params: {days: 5}, op: ">=", value: 0.15}
+  any_extra:                # 额外的加仓条件，满足任一即可；用上穿保证同一次暴跌只加一档
+    - {indicator: drop_in_days, params: {days: 5}, op: cross_above, value: 0.15}
 
 exit:                       # 分批卖出；按顺序各触发一次
   - {when: {indicator: profit_pct, op: ">=", value: 0.30}, sell: {kind: POSITION_PERCENT, value: 0.3333}}
@@ -47,6 +48,8 @@ stop_loss: null             # 止损，可为空；我的方法默认不设
                             # 例：{kind: LOSS_PCT, value: 0.1}：每天收盘后挂止损单，触发价 = 平均成本 × (1 − 0.1)
 
 keep_base_position: 0.0     # 保留底仓比例；卖出时持仓不低于“本轮最大持仓 × 该比例”
+
+reentry: true               # false：第一轮卖到空仓后不再建仓（单独看卖出规则的模板用）
 
 order:                      # 下单方式
   type: MARKET_OPEN         # MARKET_OPEN | LIMIT
@@ -78,6 +81,8 @@ guide:                      # 说明页
 - 持仓：回落止盈 → 分批卖出（按顺序，前一步没触发时不看后面的步）→ 都没有卖出时，判断加仓并挂止损单。
 - 一轮从空仓买入开始，到再次空仓结束；分批卖出进度、档位、本轮最高盈利每轮重置。
 - 某一步卖出不足一手被拒时，记一条阻挡记录，这一步视为已处理，不再每天重复下单。
+- 买入（建仓或加仓）因资金计划用完、保留现金、现金不足或不足一手被拒时，记一条阻挡记录；之后股价比这次信号日收盘价再跌一档（加仓规则为 step 时用 step，否则 10%）才再试。定投按周期尝试，不受此限。
+- 资金计划的档位用完后，加仓信号照常下单，由撮合按“资金计划已用完”拒绝，用来统计“想补仓却没钱”的次数。
 
 ## 条件
 

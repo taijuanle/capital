@@ -11,7 +11,8 @@ def test_stocks_lists_universe_and_benchmarks(client):
     assert mt["first_date"] == "2024-01-02"
     assert mt["source"] == "baostock"
     assert next(r for r in rows if r["symbol"] == "SPY")["role"] == "BENCHMARK"
-    assert next(r for r in rows if r["symbol"] == "AAPL")["status"] == "UNAVAILABLE"
+    assert next(r for r in rows if r["symbol"] == "AAPL")["status"] == "OK"
+    assert next(r for r in rows if r["symbol"] == "NVDA")["status"] == "UNAVAILABLE"
 
 
 def test_bars_until_end(client):
@@ -34,6 +35,6 @@ def test_unknown_symbol_error_format(client):
 
 
 def test_no_data_error(client):
-    r = client.get("/api/stocks/AAPL/bars")
+    r = client.get("/api/stocks/NVDA/bars")
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "NO_DATA"

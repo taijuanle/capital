@@ -55,6 +55,7 @@
 | `orders` | 全部订单及最终状态 |
 | `round_trips` | 见 data-model |
 | `diagnostics` | `{sells: [...], summary: {...}}` |
+| `fund_plan` | 策略没有资金计划时为 null；否则 `{tiers, tier_weights, reserve_cash_pct, base_on, rounds: [[{tier, date, amount}]], blocked: {FUND_PLAN_EXHAUSTED, RESERVE_CASH}}`，rounds 为各轮每档实际投入（成交额 + 费用） |
 | `markers` | 图表上的买卖标记 |
 
 其他回测接口：

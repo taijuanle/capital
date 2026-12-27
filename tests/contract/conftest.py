@@ -27,16 +27,20 @@ def _read(name: str, kind: str, date_cols: tuple[str, ...]) -> pd.DataFrame:
 @pytest.fixture
 def client(tmp_path):
     repo = Repository(tmp_path / "clean")
-    name = "cn_600519_2024_q1"
-    repo.write(
-        "600519.SH",
-        "CN",
-        CleanResult(
-            bars=_read(name, "bars", ("date", "downloaded_at")),
-            actions=_read(name, "actions", ("ex_date", "downloaded_at")),
-            valuation=_read(name, "valuation", ("date",)),
-        ),
-    )
+    for symbol, market, name in (
+        ("600519.SH", "CN", "cn_600519_2024_q1"),
+        ("AAPL", "US", "us_aapl_2024_q1"),
+    ):
+        valuation = _read(name, "valuation", ("date",))
+        repo.write(
+            symbol,
+            market,
+            CleanResult(
+                bars=_read(name, "bars", ("date", "downloaded_at")),
+                actions=_read(name, "actions", ("ex_date", "downloaded_at")),
+                valuation=valuation if not valuation.empty else None,
+            ),
+        )
     db = Database(":memory:")
     app.dependency_overrides[deps.repository] = lambda: repo
     app.dependency_overrides[deps.run_store] = lambda: RunStore(db)

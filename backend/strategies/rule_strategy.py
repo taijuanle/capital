@@ -15,18 +15,26 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from backend.engine.constants import BlockReason, OrderType, Side
 from backend.engine.interfaces import DayContext, StartContext
-from backend.engine.objects import AccountSnapshot, Fill, OrderIntent, QuantitySpec
+from backend.engine.objects import AccountSnapshot, Fill, FundPlan, OrderIntent, QuantitySpec
 from backend.strategies.components import Evaluator
 from backend.strategies.definition import StrategyDefinition
 from backend.strategies.indicators import IndicatorInput
 
 CENT = Decimal("0.01")
+_NO_MONEY = (
+    BlockReason.FUND_PLAN_EXHAUSTED,
+    BlockReason.RESERVE_CASH,
+    BlockReason.INSUFFICIENT_CASH,
+    BlockReason.LESS_THAN_LOT,
+)
+RETRY_DROP = 0.10  # 没钱买之后，加仓规则不是按跌幅时，再跌多少才再试
 
 
 @dataclass
 class RoundState:
     tiers_bought: int = 0
     last_buy_price: Decimal | None = None
+    last_buy_value: float | None = None  # indicator_step：上一档下单时的指标值
     last_buy_day: date | None = None
     exits_done: set[int] = field(default_factory=set)
     max_quantity: int = 0
@@ -42,13 +50,29 @@ def _round(x: Decimal) -> Decimal:
     return x.quantize(CENT, ROUND_HALF_UP)
 
 
+def fund_plan_of(d: StrategyDefinition) -> FundPlan | None:
+    """策略定义里的资金计划，交给引擎在撮合时检查。"""
+    fp = d.fund_plan
+    if fp is None:
+        return None
+    return FundPlan(
+        tiers=fp.tiers,
+        tier_weights=tuple(_d(w) for w in fp.tier_weights),
+        reserve_cash_pct=_d(fp.reserve_cash_pct),
+        base_on=fp.base_on,
+    )
+
+
 class RuleStrategy:
     def __init__(self, definition: StrategyDefinition):
         self.d = definition
         self.state = RoundState()
         self.initial_cash: Decimal | None = None
         self._pending_exit: int | None = None
+        self._pending_buy: tuple[Decimal, float | None] | None = None  # 信号日收盘价、指标值
         self._in_round = False
+        self._rounds_done = 0
+        self._retry_below: Decimal | None = None
         self._last_try: date | None = None
 
     # ---- DecisionSource ----
@@ -68,9 +92,12 @@ class RuleStrategy:
     def on_fill(self, fill: Fill, ctx: DayContext) -> None:
         st = self.state
         if fill.side == Side.BUY:
+            self._retry_below = None
             st.tiers_bought += 1
             st.last_buy_price = fill.price
             st.last_buy_day = fill.date
+            if self._pending_buy is not None:
+                st.last_buy_value = self._pending_buy[1]
         elif self._pending_exit is not None:
             st.exits_done.add(self._pending_exit)
 
@@ -78,21 +105,36 @@ class RuleStrategy:
         # 这一步卖不足一手：留一条阻挡记录后不再重复下单
         if event.reason == BlockReason.LESS_THAN_LOT and self._pending_exit is not None:
             self.state.exits_done.add(self._pending_exit)
+        # 想买但没钱买：留一条阻挡记录，之后股价再跌一档才再试，不每天重复下单
+        if (
+            event.reason in _NO_MONEY
+            and self._pending_buy is not None
+            and not event.actual_quantity
+            and not self._scheduled
+        ):
+            close, value = self._pending_buy
+            self._retry_below = close * (1 - _d(self._retry_step))
+            if value is not None and self.state.tiers_bought > 0:
+                self.state.last_buy_value = value
 
     # ---- 判断 ----
 
     def _decide(self, history, benchmark, account: AccountSnapshot, today, open_orders):
-        self._pending_exit = None
         st = self.state
         qty = account.quantity
         if qty == 0 and self._in_round:
             self.state = st = RoundState()
             self._in_round = False
+            self._rounds_done += 1
+            self._retry_below = None
         if qty > 0:
             self._in_round = True
             st.max_quantity = max(st.max_quantity, qty)
         if open_orders:
             return []
+        # 挂着的单子都已了结，成交、阻挡回调已处理完
+        self._pending_exit = None
+        self._pending_buy = None
 
         ev = Evaluator(IndicatorInput(history, benchmark, account, st))
         if qty > 0:
@@ -101,19 +143,25 @@ class RuleStrategy:
                 st.peak_profit = profit if st.peak_profit is None else max(st.peak_profit, profit)
 
         if qty == 0:
+            if not self.d.reentry and self._rounds_done:
+                return []
             if self._scheduled and not self._schedule_due(today):
                 return []
-            if ev.check_all(self.d.environment) and ev.check_group(self.d.entry):
+            if (
+                self._may_retry(history)
+                and ev.check_all(self.d.environment)
+                and ev.check_group(self.d.entry)
+            ):
                 st.base_equity = account.equity
-                return self._buy(account, history, today)
+                return self._buy(account, history, today, ev)
             return []
 
         sell = self._trailing(ev, account) or self._exit_step(ev, account, history)
         if sell:
             return sell
         out = []
-        if self.d.add and self._add_triggered(ev, history, today):
-            out += self._buy(account, history, today)
+        if self.d.add and self._may_retry(history) and self._add_triggered(ev, history, today):
+            out += self._buy(account, history, today, ev)
         out += self._stop(account)
         return out
 
@@ -145,18 +193,35 @@ class RuleStrategy:
     def _add_triggered(self, ev: Evaluator, history, today: date) -> bool:
         a = self.d.add
         st = self.state
-        fp = self.d.fund_plan
-        if fp is not None and st.tiers_bought >= fp.tiers:
-            return False
         if a.any_extra and any(ev.check(c) for c in a.any_extra):
             return True
         if a.rule == "step":
             if st.last_buy_price is None:
                 return False
             return _d(history.close) <= st.last_buy_price * (1 - _d(a.step))
+        if a.rule == "indicator_step":
+            v = self._add_value(ev)
+            if st.last_buy_value is None or v is None:
+                return False
+            return v <= st.last_buy_value - a.step
         if a.rule == "conditions":
             return ev.check_group(a.conditions)
         return self._schedule_due(today)
+
+    @property
+    def _retry_step(self) -> float:
+        a = self.d.add
+        return a.step if a is not None and a.rule == "step" else RETRY_DROP
+
+    def _may_retry(self, history) -> bool:
+        return self._retry_below is None or _d(history.close) <= self._retry_below
+
+    def _add_value(self, ev: Evaluator | None) -> float | None:
+        a = self.d.add
+        if a is None or a.indicator is None or ev is None:
+            return None
+        v = ev.value(a.indicator.indicator, a.indicator.params)
+        return None if math.isnan(v) else v
 
     @property
     def _scheduled(self) -> bool:
@@ -183,20 +248,20 @@ class RuleStrategy:
     def _order_type(self, limit: Decimal | None) -> OrderType:
         return OrderType.LIMIT if limit is not None else OrderType.MARKET_OPEN
 
-    def _buy(self, account: AccountSnapshot, history, today) -> list[OrderIntent]:
+    def _buy(self, account: AccountSnapshot, history, today, ev=None) -> list[OrderIntent]:
         s = self.d.sizing
         st = self.state
         tier = st.tiers_bought + 1
         if s.kind == "FUND_PLAN_TIER":
             fp = self.d.fund_plan
-            if tier > fp.tiers:
-                return []
             base = (
                 self.initial_cash
                 if fp.base_on == "INITIAL_CASH"
                 else st.base_equity or account.equity
             )
-            spec = QuantitySpec.amount(_round(base * _d(fp.tier_weights[tier - 1])))
+            # 档位用完仍然下单：撮合时按“资金计划已用完”拒绝，留下想补仓却没钱的记录
+            weight = fp.tier_weights[min(tier, fp.tiers) - 1]
+            spec = QuantitySpec.amount(_round(base * _d(weight)))
         elif s.kind == "AMOUNT":
             spec = QuantitySpec.amount(_d(s.value))
         elif s.kind == "INITIAL_PERCENT":
@@ -211,6 +276,8 @@ class RuleStrategy:
         if self._scheduled:
             self._last_try = today
         limit = self._limit(history, Side.BUY)
+        close = _d(history.close) if history is not None else None
+        self._pending_buy = (close, self._add_value(ev)) if close is not None else None
         reason = "建仓" if account.quantity == 0 else f"加仓第 {tier} 档"
         return [
             OrderIntent(

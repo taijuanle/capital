@@ -4,12 +4,15 @@
 """
 
 from datetime import date
+from decimal import Decimal
 
 import numpy as np
 import pytest
 
 from backend.data.repository import Repository, SymbolData
+from backend.engine.objects import AccountSnapshot
 from backend.strategies.indicators import REGISTRY, IndicatorInput, compute
+from backend.strategies.rule_strategy import RoundState
 from tests.conftest import load_fixture
 
 SERIES = sorted(n for n, s in REGISTRY.items() if s.kind == "series")
@@ -25,12 +28,15 @@ SHORT = {
     "drawdown_from_high": {"years": 0.25},
     "drop_in_days": {"days": 3},
     "benchmark_above_sma": {"n": 5},
+    "pe_percentile": {"years": 1},
 }
 
 
 def truncated(data: SymbolData, day: date) -> SymbolData:
     bars = data._bars[data._bars["date"] <= day]
-    return SymbolData(data.symbol, bars, data._actions, None)
+    v = data._valuation
+    val = None if v is None else v[v["date"] <= day]
+    return SymbolData(data.symbol, bars, data._actions, val)
 
 
 def same(a: np.ndarray, b: np.ndarray) -> bool:
@@ -48,6 +54,28 @@ def check(data: SymbolData, bench: SymbolData, days: list[date], params: dict) -
             b = compute(name, cut, params.get(name))
             assert same(a, b), f"{name} 在 {day} 截断前后不同"
             assert len(a) == len(full.history)
+
+
+def test_state_indicators_same_on_truncated_data():
+    """持仓盈利、盈利回落只看当天收盘价和账户；截断前后同一天的值相同。"""
+    data = load_fixture("cn_600519_2024_q1", "600519.SH")
+    acc = AccountSnapshot(
+        cash=Decimal("100000"),
+        quantity=100,
+        sellable=100,
+        avg_cost=Decimal("1500"),
+        market_value=Decimal("0"),
+        equity=Decimal("0"),
+        position_pct=Decimal("0"),
+    )
+    st = RoundState(peak_profit=0.25)
+    states = sorted(n for n, s in REGISTRY.items() if s.kind == "state")
+    assert states == ["peak_profit_drawdown", "profit_pct"]
+    for day in data.dates[5::9]:
+        full = IndicatorInput(data.view_at(day), None, acc, st)
+        cut = IndicatorInput(truncated(data, day).view_at(day), None, acc, st)
+        for name in states:
+            assert same(compute(name, full), compute(name, cut)), f"{name} 在 {day} 截断前后不同"
 
 
 def test_every_series_indicator_registered_in_check():

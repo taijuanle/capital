@@ -1,0 +1,34 @@
+id: tpl.crash_add
+name: 暴跌加仓
+origin: TEMPLATE
+market_scope: ALL
+version: 1
+
+params:
+  crash_days: {label: 看最近几天, type: int, default: 5, min: 2, max: 60}
+  crash_drop: {label: 累计跌幅超过, type: percent, default: 0.15, min: 0.05, max: 0.6}
+  tier_pct: {label: 每档投入总资产的比例, type: percent, default: 0.25, min: 0.05, max: 0.25}
+  reserve_cash: {label: 保留现金比例, type: percent, default: 0.0, min: 0, max: 0.8}
+
+entry:
+  all:
+    - {indicator: drop_in_days, params: {days: "${crash_days}"}, op: cross_above, value: "${crash_drop}"}
+
+add:
+  rule: conditions
+  conditions:
+    all:
+      - {indicator: drop_in_days, params: {days: "${crash_days}"}, op: cross_above, value: "${crash_drop}"}
+
+sizing: {kind: FUND_PLAN_TIER}
+
+fund_plan:
+  tiers: 4
+  tier_weights: ["${tier_pct}", "${tier_pct}", "${tier_pct}", "${tier_pct}"]
+  reserve_cash_pct: "${reserve_cash}"
+
+guide:
+  rule: 最近 5 个交易日累计跌幅从 15% 以内变成超过 15% 的那天，第二天开盘买一档。同一次暴跌只买一次，跌幅回到 15% 以内后再次超过才算新的一次；最多 4 档。这个模板只管买，不卖出。
+  market_fit: 适合好公司因为市场恐慌被错杀的情况。如果下跌是因为公司本身出了问题，暴跌后可能继续跌，4 档很快买满。
+  params_text: 天数越短、跌幅越大，触发越少，只抓真正的急跌；天数越长、跌幅越小，触发越频繁，接近“跌了就买”。
+  source: 使用者自己的交易方法，见产品方案第 3、7 节。

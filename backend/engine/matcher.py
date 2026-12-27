@@ -13,6 +13,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from backend.config import FeeTable
 from backend.engine.account import Account
 from backend.engine.constants import BlockReason, OrderType, QuantityKind, Side
+from backend.engine.fund_plan import FundPlanState
 from backend.engine.objects import Order
 from backend.market.base import MarketRules, PriceLimits
 from backend.market.fees import FeeBreakdown, calc_fees
@@ -92,7 +93,7 @@ class MatchContext:
     rules: MarketRules
     fee_table: FeeTable
     listed_index: int | None  # 上市后第几个交易日（0 起），None 表示上市已久
-    fund_plan: object | None = None  # 资金计划检查，见 fund_plan.py
+    fund_plan: FundPlanState | None = None
 
 
 def _price_for(order: Order, bar: Bar, slip: Decimal, tick: Decimal):
@@ -201,7 +202,15 @@ def _fill_buy(order, bar, account, ctx, price, slip_cost) -> Outcome:
 
     reduced = None
     if ctx.fund_plan is not None:
-        allowed, reason, detail = ctx.fund_plan.allowed_quantity(order, qty, price, account, bar)
+        allowed, reason, detail = ctx.fund_plan.allowed_quantity(
+            order,
+            qty,
+            price,
+            account,
+            bar,
+            lambda q: _fees(ctx, Side.BUY, price, q, bar.date).total,
+            lot,
+        )
         if allowed < qty:
             if allowed <= 0:
                 return Reject(reason, detail)

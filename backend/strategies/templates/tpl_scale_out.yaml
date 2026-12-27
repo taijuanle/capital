@@ -1,0 +1,32 @@
+id: tpl.scale_out
+name: 逢高分批卖出
+origin: TEMPLATE
+market_scope: ALL
+version: 1
+
+params:
+  profit_1: {label: 第一批卖出的盈利, type: percent, default: 0.30, min: 0.05, max: 5}
+  profit_2: {label: 第二批卖出的盈利, type: percent, default: 0.60, min: 0.05, max: 5}
+  profit_3: {label: 第三批卖出的盈利, type: percent, default: 1.00, min: 0.05, max: 10}
+  keep_base: {label: 保留底仓比例, type: percent, default: 0.0, min: 0, max: 0.9}
+
+entry: {}
+reentry: false
+
+exit:
+  - when: {indicator: profit_pct, op: ">=", value: "${profit_1}"}
+    sell: {kind: POSITION_PERCENT, value: 0.3333}
+  - when: {indicator: profit_pct, op: ">=", value: "${profit_2}"}
+    sell: {kind: POSITION_PERCENT, value: 0.5}
+  - when: {indicator: profit_pct, op: ">=", value: "${profit_3}"}
+    sell: {kind: POSITION_PERCENT, value: 1.0}
+
+keep_base_position: "${keep_base}"
+
+sizing: {kind: TARGET_PERCENT, value: 1.0}
+
+guide:
+  rule: 为了单独看卖出规则的效果，区间第一天全仓买入，之后不再买。持仓盈利达到 30% 时卖出三分之一；达到 60% 时再卖剩下的一半（也是原来的三分之一）；达到 100% 时卖出剩下的全部。三步按顺序，每步只卖一次。设置了保留底仓时，持仓不会卖到低于“最大持仓 × 底仓比例”。
+  market_fit: 适合长期向上的股票，涨得越多卖得越多，既锁住一部分利润，又不会在刚涨 10% 时就全部卖掉。在震荡的股票上可能一直达不到第一档，等于一直持有。
+  params_text: 三档盈利拉得越开，卖得越晚、拿得越久；保留底仓越多，大牛股上赚得越多，但遇到大跌时回吐也越多。盈利按平均持仓成本算，分红不计入成本。
+  source: 使用者自己的交易方法，见产品方案第 3、7 节。

@@ -11,8 +11,8 @@ from typing import Any
 
 from backend.analysis.metrics import Metric
 from backend.analysis.roundtrips import RoundTrip
-from backend.engine.constants import BLOCK_REASON_TEXT
-from backend.engine.objects import BlockedEvent, DailySnapshot, Fill, Order
+from backend.engine.constants import BLOCK_REASON_TEXT, BlockReason
+from backend.engine.objects import BlockedEvent, DailySnapshot, Fill, FundPlan, Order, TierUse
 
 
 def money(x: Decimal | None) -> str | None:
@@ -142,6 +142,28 @@ def metric_rows(groups: dict[str, list[Metric]]) -> dict[str, list[dict]]:
     return {k: [m.to_dict() | {"value": clean(m.value)} for m in ms] for k, ms in groups.items()}
 
 
+def fund_plan_summary(
+    p: FundPlan | None, rounds: list[list[TierUse]], blocked: list[BlockedEvent]
+) -> dict | None:
+    """资金计划与各轮每档实际投入；blocked 为资金计划拦下（或缩减）的次数。"""
+    if p is None:
+        return None
+    return {
+        "tiers": p.tiers,
+        "tier_weights": [float(w) for w in p.tier_weights],
+        "reserve_cash_pct": float(p.reserve_cash_pct),
+        "base_on": p.base_on,
+        "rounds": [
+            [{"tier": u.tier, "date": u.date.isoformat(), "amount": money(u.amount)} for u in r]
+            for r in rounds
+        ],
+        "blocked": {
+            r.value: sum(1 for b in blocked if b.reason == r)
+            for r in (BlockReason.FUND_PLAN_EXHAUSTED, BlockReason.RESERVE_CASH)
+        },
+    }
+
+
 def build_result(
     *,
     start_effective,
@@ -154,6 +176,8 @@ def build_result(
     rounds: list[RoundTrip],
     metrics: dict[str, list[Metric]],
     diagnostics: dict[str, Any] | None = None,
+    fund_plan: FundPlan | None = None,
+    tier_rounds: list[list[TierUse]] | None = None,
 ) -> dict:
     return {
         "summary": {
@@ -168,5 +192,6 @@ def build_result(
         "orders": order_rows(orders),
         "round_trips": round_rows(rounds),
         "diagnostics": diagnostics or {"sells": [], "summary": {}},
+        "fund_plan": fund_plan_summary(fund_plan, tier_rounds or [], blocked),
         "markers": markers(fills),
     }

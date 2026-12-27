@@ -66,16 +66,20 @@ class ConditionGroup(_M):
 
 
 class AddRule(_M):
-    rule: Literal["step", "conditions", "schedule"]
-    step: float | None = None  # step：比上一档买入价再跌多少
+    rule: Literal["step", "indicator_step", "conditions", "schedule"]
+    # step：比上一档买入价再跌多少；indicator_step：指标比上一档下单时再低多少
+    step: float | None = None
+    indicator: IndicatorRef | None = None  # indicator_step 看的指标
     conditions: ConditionGroup | None = None
     any_extra: list[Condition] = Field(default_factory=list)
     every: Literal["MONTH", "WEEK"] | None = None  # schedule：每月或每周第一个交易日
 
     @model_validator(mode="after")
     def _check(self):
-        if self.rule == "step" and not self.step:
-            raise ValueError("加仓规则为 step 时必须填写 step")
+        if self.rule in ("step", "indicator_step") and not self.step:
+            raise ValueError(f"加仓规则为 {self.rule} 时必须填写 step")
+        if self.rule == "indicator_step" and self.indicator is None:
+            raise ValueError("加仓规则为 indicator_step 时必须填写 indicator")
         if self.rule == "conditions" and self.conditions is None:
             raise ValueError("加仓规则为 conditions 时必须填写 conditions")
         if self.rule == "schedule" and self.every is None:
@@ -149,6 +153,7 @@ class StrategyDefinition(_M):
     trailing_take_profit: TrailingTakeProfit | None = None
     stop_loss: StopLoss | None = None
     keep_base_position: float = Field(0.0, ge=0, lt=1)
+    reentry: bool = True  # False：第一轮卖到空仓后不再建仓，用于单独看卖出规则
     order: OrderCfg = Field(default_factory=OrderCfg)
     sizing: Sizing
     fund_plan: FundPlanCfg | None = None
@@ -159,6 +164,9 @@ class StrategyDefinition(_M):
         if self.add:
             if self.add.conditions:
                 out += self.add.conditions.conditions()
+            if self.add.indicator:
+                ref = self.add.indicator
+                out.append(Condition(indicator=ref.indicator, params=ref.params, op="<=", value=0))
             out += self.add.any_extra
         for s in self.exit:
             out += s.when.conditions()

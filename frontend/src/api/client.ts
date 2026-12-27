@@ -131,6 +131,22 @@ export interface MarkerRow {
   text: string
 }
 
+export interface TierUseRow {
+  tier: number
+  date: string
+  amount: string
+}
+
+/** 资金计划和各轮每档实际投入；策略没有资金计划时为 null */
+export interface FundPlanSummary {
+  tiers: number
+  tier_weights: number[]
+  reserve_cash_pct: number
+  base_on: "EQUITY_AT_ROUND_START" | "INITIAL_CASH"
+  rounds: TierUseRow[][]
+  blocked: { FUND_PLAN_EXHAUSTED: number; RESERVE_CASH: number }
+}
+
 export interface BacktestResult {
   summary: { start_effective: string | null; end: string | null; notes: string[] }
   metrics: { strategy: Metric[]; buy_hold: Metric[] }
@@ -138,6 +154,7 @@ export interface BacktestResult {
   fills: FillRow[]
   blocked: BlockedRow[]
   round_trips: RoundTripRow[]
+  fund_plan: FundPlanSummary | null
   markers: MarkerRow[]
 }
 

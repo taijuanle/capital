@@ -1,6 +1,7 @@
 import type { Metric } from "@/api/client"
 
 const grouped = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 })
+const cents = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function pct(v: number | null | undefined, digits = 2) {
   if (v === null || v === undefined || Number.isNaN(v)) return "—"
@@ -14,7 +15,7 @@ export function signedPct(v: number | null | undefined, digits = 2) {
 
 export function money(v: string | number | null | undefined) {
   if (v === null || v === undefined || v === "") return "—"
-  return grouped.format(Number(v))
+  return cents.format(Number(v))
 }
 
 export function metricValue(m: Metric | undefined) {

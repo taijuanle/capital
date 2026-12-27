@@ -14,6 +14,7 @@ from backend.config import FeeTable
 from backend.engine.account import Account
 from backend.engine.buy_hold import BuyHoldSource
 from backend.engine.constants import BLOCK_REASON_TEXT, BlockReason, OrderType, Side, Status
+from backend.engine.fund_plan import FundPlanState
 from backend.engine.interfaces import DayContext, DecisionSource, MarketInfo, StartContext
 from backend.engine.matcher import (
     Bar,
@@ -29,6 +30,7 @@ from backend.engine.objects import (
     BlockedEvent,
     DailySnapshot,
     Fill,
+    FundPlan,
     Order,
     OrderIntent,
 )
@@ -86,7 +88,7 @@ class Engine:
         source: DecisionSource,
         *,
         benchmark: Any = None,
-        fund_plan: Any = None,
+        fund_plan: FundPlan | None = None,
         with_buy_hold: bool = True,
     ):
         self.settings = settings
@@ -94,6 +96,7 @@ class Engine:
         self.rules = rules
         self.source = source
         self.benchmark = benchmark
+        self.fund_plan = FundPlanState(fund_plan) if fund_plan is not None else None
         self.account = Account(settings.symbol, settings.initial_cash, rules, rules.calendar)
         self.ctx = MatchContext(
             market=settings.market,
@@ -101,7 +104,7 @@ class Engine:
             rules=rules,
             fee_table=fee_table,
             listed_index=None,
-            fund_plan=fund_plan,
+            fund_plan=self.fund_plan,
         )
         self.days: list[date] = [d for d in data.dates if settings.start <= d <= settings.end]
         self.pos = -1
@@ -345,7 +348,12 @@ class Engine:
             order.days_tried += 1
             if order.days_tried >= order.valid_days:
                 order.status = Status.EXPIRED
-                if order.order_id not in log.blocked_orders:
+                # 止损、止盈单每天收盘后重挂，没触发就过期是常态，不算阻挡
+                untriggered = outcome.reason is None and order.order_type in (
+                    OrderType.STOP,
+                    OrderType.TAKE_PROFIT,
+                )
+                if order.order_id not in log.blocked_orders and not untriggered:
                     detail = "限价在有效期内没有触及" if outcome.reason is None else ""
                     self._block(day, order, BlockReason.EXPIRED, detail)
 
@@ -357,6 +365,9 @@ class Engine:
             self.account.sell(day, f.quantity, f.price, f.fees.total)
         order.status = Status.FILLED
         order.filled_quantity = f.quantity
+        if self.fund_plan is not None:
+            amount = f.price * f.quantity + f.fees.total
+            self.fund_plan.on_fill(order, day, amount, self.account.quantity)
         self._fill_seq += 1
         self.fills.append(
             Fill(

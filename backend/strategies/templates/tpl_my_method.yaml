@@ -1,0 +1,59 @@
+id: tpl.my_method
+name: 我的方法（组合）
+origin: TEMPLATE
+market_scope: ALL
+version: 1
+
+params:
+  drawdown_entry: {label: 开始建仓的回撤, type: percent, default: 0.30, min: 0.05, max: 0.8}
+  drawdown_step: {label: 每再跌多少加一档, type: percent, default: 0.10, min: 0.02, max: 0.5}
+  lookback_years: {label: 高点回看年数, type: int, default: 3, min: 1, max: 10}
+  crash_drop: {label: 5 天内暴跌多少加一档, type: percent, default: 0.15, min: 0.05, max: 0.6}
+  profit_1: {label: 第一批卖出的盈利, type: percent, default: 0.30, min: 0.05, max: 5}
+  profit_2: {label: 第二批卖出的盈利, type: percent, default: 0.60, min: 0.05, max: 5}
+  profit_3: {label: 第三批卖出的盈利, type: percent, default: 1.00, min: 0.05, max: 10}
+  trail_activate: {label: 回落止盈：盈利超过多少后开始盯, type: percent, default: 0.30, min: 0.05, max: 5}
+  trail_drawdown: {label: 回落止盈：从最高盈利回落多少卖出, type: percent, default: 0.15, min: 0.02, max: 1}
+  keep_base: {label: 保留底仓比例, type: percent, default: 0.0, min: 0, max: 0.9}
+  tier_pct: {label: 每档投入总资产的比例, type: percent, default: 0.225, min: 0.05, max: 0.25}
+  reserve_cash: {label: 保留现金比例, type: percent, default: 0.10, min: 0, max: 0.8}
+
+entry:
+  all:
+    - indicator: drawdown_from_high
+      params: {years: "${lookback_years}"}
+      op: ">="
+      value: "${drawdown_entry}"
+
+add:
+  rule: step
+  step: "${drawdown_step}"
+  any_extra:
+    - {indicator: drop_in_days, params: {days: 5}, op: cross_above, value: "${crash_drop}"}
+
+exit:
+  - when: {indicator: profit_pct, op: ">=", value: "${profit_1}"}
+    sell: {kind: POSITION_PERCENT, value: 0.3333}
+  - when: {indicator: profit_pct, op: ">=", value: "${profit_2}"}
+    sell: {kind: POSITION_PERCENT, value: 0.5}
+  - when: {indicator: profit_pct, op: ">=", value: "${profit_3}"}
+    sell: {kind: POSITION_PERCENT, value: 1.0}
+
+trailing_take_profit:
+  activate_profit: "${trail_activate}"
+  drawdown_from_peak: "${trail_drawdown}"
+
+keep_base_position: "${keep_base}"
+
+sizing: {kind: FUND_PLAN_TIER}
+
+fund_plan:
+  tiers: 4
+  tier_weights: ["${tier_pct}", "${tier_pct}", "${tier_pct}", "${tier_pct}"]
+  reserve_cash_pct: "${reserve_cash}"
+
+guide:
+  rule: 买：股价比近 3 年最高收盘价低 30% 时买第一档；之后比上一档买入价每再跌 10%，或 5 天内急跌超过 15%，再买一档，最多 4 档，每档是这一轮开始时总资产的 22.5%，始终保留 10% 现金。卖：盈利 30% 卖三分之一，60% 再卖剩下的一半，100% 卖完；盈利曾超过 30% 后从最高点回落 15 个百分点，剩下的全部卖出。不设止损。卖空后重新等待回撤 30% 再建仓。
+  market_fit: 适合长期向上、阶段性大跌后能涨回来的优质股票。在一路下跌、基本面变坏的股票上会越跌越买，4 档买满后只能扛着；不设止损意味着要接受很深的浮亏。
+  params_text: 这一套针对三个老问题——卖得太早（第一批卖出从 10% 提到 30%，且分三批）、跌久了割在底部（不设止损，分档买把成本摊低）、满仓没钱补（分 4 档并保留 10% 现金）。每档比例 × 4 加保留现金不能超过 100%。
+  source: 使用者自己的交易方法，见产品方案第 3、7 节。

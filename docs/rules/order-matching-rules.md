@@ -37,7 +37,7 @@ backtrader 的状态有 Created、Submitted、Accepted、Partial、Completed、C
 | SUBMITTED | Created / Submitted | 信号日收盘后下单 |
 | ACTIVE | Accepted | 进入生效日 |
 | FILLED | Completed（以及资金不足时被缩减的 Partial） | 一个订单最多一次成交 |
-| EXPIRED | Expired | 有效期内未成交 |
+| EXPIRED | Expired | 有效期内未成交；止损、止盈单每天收盘后重挂，没触发就过期不记阻挡 |
 | REJECTED | Rejected / Margin | 不够一手、资金计划已满、写法不合法 |
 | CANCELLED | Canceled | 手动撤单（历史重放） |
 

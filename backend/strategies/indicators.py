@@ -235,6 +235,25 @@ def _benchmark_above_sma(inp, n):
     return np.where(idx >= 0, above[np.maximum(idx, 0)], NAN)
 
 
+# ---- 估值类（只有 A 股有数据） ----
+
+PE_MIN_SAMPLES = 250
+
+
+@indicator(
+    "pe_percentile",
+    "市盈率历史分位",
+    "今天的市盈率（TTM）在近 N 年里排在什么位置，0.2 表示比近 N 年 80% 的日子都便宜；"
+    "亏损（市盈率为负）的日子不参与统计，有效数据不足 250 天时无值",
+    [ParamSpec("years", "回看年数", "float", 5, 1, 20)],
+    markets="CN",
+    unit="%",
+)
+def _pe_percentile(inp, years):
+    h = inp.history
+    return h.valuation_percentile("pe_ttm", _years_to_days(years), PE_MIN_SAMPLES)
+
+
 # ---- 账户类（只有当天一个值） ----
 
 

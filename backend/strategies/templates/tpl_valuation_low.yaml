@@ -1,0 +1,37 @@
+id: tpl.valuation_low
+name: 估值低位建仓
+origin: TEMPLATE
+market_scope: CN
+version: 1
+
+params:
+  pe_entry: {label: 开始建仓的市盈率分位, type: percent, default: 0.20, min: 0.01, max: 0.5}
+  pe_step: {label: 分位每再降多少加一档, type: percent, default: 0.05, min: 0.01, max: 0.2}
+  lookback_years: {label: 分位回看年数, type: int, default: 5, min: 1, max: 20}
+  tier_pct: {label: 每档投入总资产的比例, type: percent, default: 0.25, min: 0.05, max: 0.25}
+  reserve_cash: {label: 保留现金比例, type: percent, default: 0.0, min: 0, max: 0.8}
+
+entry:
+  all:
+    - indicator: pe_percentile
+      params: {years: "${lookback_years}"}
+      op: "<="
+      value: "${pe_entry}"
+
+add:
+  rule: indicator_step
+  indicator: {indicator: pe_percentile, params: {years: "${lookback_years}"}}
+  step: "${pe_step}"
+
+sizing: {kind: FUND_PLAN_TIER}
+
+fund_plan:
+  tiers: 4
+  tier_weights: ["${tier_pct}", "${tier_pct}", "${tier_pct}", "${tier_pct}"]
+  reserve_cash_pct: "${reserve_cash}"
+
+guide:
+  rule: 今天的市盈率（TTM）在近 5 年里处于 20% 分位以下（比 80% 的日子都便宜）时，第二天开盘买第一档；之后分位比上一档下单时每再低 5 个百分点，再买一档，最多 4 档。亏损（市盈率为负）的日子不参与统计，有效数据不足 250 天时不买。这个模板只管买，不卖出。
+  market_fit: 只适用于 A 股（美股没有估值数据）。适合盈利稳定的公司；盈利大起大落的公司市盈率会失真，例如利润骤降时市盈率反而变高，看起来“不便宜”。
+  params_text: 分位越低越严格，买得越便宜，但机会越少；回看年数越长，越能避开某一段行情整体偏贵或偏便宜的影响，但需要更长的历史数据。
+  source: 使用者自己的交易方法，见产品方案第 3、7 节；分位算法见技术方案 research R10。

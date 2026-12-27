@@ -142,21 +142,21 @@ description: "股票回测模拟器第一版的任务清单"
 
 ### Tests for User Story 2
 
-- [ ] T066 [P] [US2] 写 `tests/rules/test_quantity_spec.py`：AMOUNT、TARGET_PERCENT、POSITION_PERCENT 在成交当天按开盘状态换算并取整到一手；卖出使用 AMOUNT 时拒绝，原因为 INVALID_ORDER（data-model.md Order.quantity_spec）
-- [ ] T067 [P] [US2] 写 `tests/rules/test_fund_plan.py`：4 档用完后再买被拒绝，原因为 FUND_PLAN_EXHAUSTED；买入会让现金低于 10% 时缩减或拒绝，原因为 RESERVE_CASH；一轮清仓后档位重置（data-model.md FundPlan.tier_weights、FundPlan.reserve_cash_pct、FundPlan.base_on）
-- [ ] T068 [P] [US2] 写 `tests/rules/test_keep_base_position.py`：分批卖出后持仓不低于本轮最大持仓 × 底仓比例
-- [ ] T069 [P] [US2] 在 `tests/lookahead/test_indicator_truncation.py` 加入 drawdown_from_high、drop_in_days、pe_percentile、peak_profit_drawdown 的截断检查
-- [ ] T070 [P] [US2] 写 `tests/unit/test_pe_percentile.py`：PE 为负或为空的日子不计入样本；有效样本不足 250 个时条件不成立（research.md R10）
+- [x] T066 [P] [US2] 写 `tests/rules/test_quantity_spec.py`：AMOUNT、TARGET_PERCENT、POSITION_PERCENT 在成交当天按开盘状态换算并取整到一手；卖出使用 AMOUNT 时拒绝，原因为 INVALID_ORDER（data-model.md Order.quantity_spec）
+- [x] T067 [P] [US2] 写 `tests/rules/test_fund_plan.py`：4 档用完后再买被拒绝，原因为 FUND_PLAN_EXHAUSTED；买入会让现金低于 10% 时缩减或拒绝，原因为 RESERVE_CASH；一轮清仓后档位重置（data-model.md FundPlan.tier_weights、FundPlan.reserve_cash_pct、FundPlan.base_on）
+- [x] T068 [P] [US2] 写 `tests/rules/test_keep_base_position.py`：分批卖出后持仓不低于本轮最大持仓 × 底仓比例
+- [x] T069 [P] [US2] 在 `tests/lookahead/test_indicator_truncation.py` 加入 drawdown_from_high、drop_in_days、pe_percentile、peak_profit_drawdown 的截断检查
+- [x] T070 [P] [US2] 写 `tests/unit/test_pe_percentile.py`：PE 为负或为空的日子不计入样本；有效样本不足 250 个时条件不成立（research.md R10）
 
 ### Implementation for User Story 2
 
-- [ ] T071 [US2] 在 `backend/engine/matcher.py` 实现数量写法换算
-- [ ] T072 [US2] 实现 `backend/engine/fund_plan.py`，在撮合买单时接入检查
-- [ ] T073 [US2] 在 `backend/strategies/indicators.py` 加入 drawdown_from_high、drop_in_days、pe_percentile、profit_pct、peak_profit_drawdown；HistoryView 提供估值数据
-- [ ] T074 [US2] 在 `backend/strategies/components.py` 实现加仓 step 规则、分批卖出（每档触发一次）、回落止盈、保留底仓、FUND_PLAN_TIER 仓位
-- [ ] T075 [P] [US2] 写 7 个模板：`backend/strategies/templates/tpl_low_scale_in.yaml`、`tpl_valuation_low.yaml`、`tpl_crash_add.yaml`、`tpl_scale_out.yaml`、`tpl_trailing_tp.yaml`、`tpl_my_method.yaml`、`tpl_old_habit.yaml`（默认参数见产品方案第 7 节）
-- [ ] T076 [US2] 在 `backend/api/routers/backtests.py` 加入市场范围检查：美股使用估值模板时返回 400，并提示改用按价格判断的模板
-- [ ] T077 [US2] 在 `frontend/src/pages/BacktestPage.tsx` 加入参数面板（按策略定义的 params 生成）和资金计划使用情况展示（每档投入、剩余现金）
+- [x] T071 [US2] 在 `backend/engine/matcher.py` 实现数量写法换算
+- [x] T072 [US2] 实现 `backend/engine/fund_plan.py`，在撮合买单时接入检查
+- [x] T073 [US2] 在 `backend/strategies/indicators.py` 加入 drawdown_from_high、drop_in_days、pe_percentile、profit_pct、peak_profit_drawdown；HistoryView 提供估值数据
+- [x] T074 [US2] 在 `backend/strategies/components.py` 实现加仓 step 规则、分批卖出（每档触发一次）、回落止盈、保留底仓、FUND_PLAN_TIER 仓位
+- [x] T075 [P] [US2] 写 7 个模板：`backend/strategies/templates/tpl_low_scale_in.yaml`、`tpl_valuation_low.yaml`、`tpl_crash_add.yaml`、`tpl_scale_out.yaml`、`tpl_trailing_tp.yaml`、`tpl_my_method.yaml`、`tpl_old_habit.yaml`（默认参数见产品方案第 7 节）
+- [x] T076 [US2] 在 `backend/api/routers/backtests.py` 加入市场范围检查：美股使用估值模板时返回 400，并提示改用按价格判断的模板
+- [x] T077 [US2] 在 `frontend/src/pages/BacktestPage.tsx` 加入参数面板（按策略定义的 params 生成）和资金计划使用情况展示（每档投入、剩余现金）
 
 **Checkpoint**: “我的方法”在茅台上最多买 4 档，现金始终 ≥ 10%，阻挡记录中有资金计划拦截
 

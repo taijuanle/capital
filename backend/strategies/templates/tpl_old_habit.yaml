@@ -1,0 +1,41 @@
+id: tpl.old_habit
+name: 我的旧习惯（对照）
+origin: TEMPLATE
+market_scope: ALL
+version: 1
+
+params:
+  first_sell: {label: 开始卖出的盈利, type: percent, default: 0.10, min: 0.02, max: 1}
+  sell_all: {label: 全部卖出的盈利, type: percent, default: 0.20, min: 0.02, max: 2}
+  give_up: {label: 亏多少忍不住割肉, type: percent, default: 0.30, min: 0.05, max: 0.9}
+
+entry:
+  all:
+    - {indicator: drop_in_days, params: {days: 1}, op: ">", value: 0}
+
+add:
+  rule: conditions
+  conditions:
+    all:
+      - {indicator: drop_in_days, params: {days: 1}, op: ">", value: 0}
+
+exit:
+  - when: {indicator: profit_pct, op: ">=", value: "${first_sell}"}
+    sell: {kind: POSITION_PERCENT, value: 0.5}
+  - when: {indicator: profit_pct, op: ">=", value: "${sell_all}"}
+    sell: {kind: POSITION_PERCENT, value: 1.0}
+
+stop_loss: {value: "${give_up}"}
+
+sizing: {kind: FUND_PLAN_TIER}
+
+fund_plan:
+  tiers: 4
+  tier_weights: [0.25, 0.25, 0.25, 0.25]
+  reserve_cash_pct: 0
+
+guide:
+  rule: 模拟改之前的习惯：只要当天收盘比前一天低就买一档，每档 25%，4 档买满为止，不留现金。盈利 10% 卖一半，20% 卖完。持仓亏损达到 30% 时忍不住全部割肉。
+  market_fit: 专门用来和“我的方法（组合）”对比，看改掉三个问题后差别有多大，不建议当作真正的交易方法。
+  params_text: 三个参数对应三个老问题：开始卖出的盈利（卖得太早）、亏多少忍不住割肉（跌久了割在底部）；不留现金和下跌就买对应“满仓没钱补”。
+  source: 使用者描述的旧交易习惯，见产品方案第 3.2 节。

@@ -11,7 +11,18 @@ RESULT_KEYS = {
     "orders",
     "round_trips",
     "diagnostics",
+    "fund_plan",
     "markers",
+}
+
+TEMPLATES = {
+    "tpl.low_scale_in",
+    "tpl.valuation_low",
+    "tpl.crash_add",
+    "tpl.scale_out",
+    "tpl.trailing_tp",
+    "tpl.my_method",
+    "tpl.old_habit",
 }
 
 
@@ -87,3 +98,28 @@ def test_errors(client):
     assert err(BODY | {"start": "2030-01-01"}) == (400, "NO_DATA_IN_RANGE")
     assert err(BODY | {"colour": "red"}) == (400, "BAD_REQUEST")
     assert client.get("/api/runs/nope").status_code == 404
+
+
+def test_templates_listed_with_market_scope(client):
+    rows = {r["id"]: r for r in client.get("/api/strategies").json()}
+    assert TEMPLATES <= set(rows)
+    assert rows["tpl.valuation_low"]["market_scope"] == "CN"
+    assert rows["tpl.my_method"]["origin"] == "TEMPLATE"
+
+
+def test_valuation_template_on_us_stock_rejected(client):
+    r = client.post("/api/backtests", json={"symbol": "AAPL", "strategy_id": "tpl.valuation_low"})
+    assert r.status_code == 400
+    e = r.json()["error"]
+    assert e["code"] == "MARKET_SCOPE"
+    assert "按价格判断" in e["message"]
+
+
+def test_fund_plan_section(client):
+    body = BODY | {"strategy_id": "tpl.crash_add", "initial_cash": "1000000"}
+    res = client.post("/api/backtests", json=body).json()["result"]
+    fp = res["fund_plan"]
+    assert fp["tiers"] == 4 and fp["tier_weights"] == [0.25] * 4
+    assert set(fp["blocked"]) == {"FUND_PLAN_EXHAUSTED", "RESERVE_CASH"}
+    plain = client.post("/api/backtests", json=BODY).json()["result"]
+    assert plain["fund_plan"] is None
