@@ -119,7 +119,7 @@ function SetupForm({ onCreated }: { onCreated: (s: ReplayState) => void }) {
   const [compare, setCompare] = useState("tpl.my_method")
   const [cash, setCash] = useState("")
 
-  const universe = (stocks.data ?? []).filter((s) => s.role === "UNIVERSE" && s.status === "OK")
+  const universe = (stocks.data ?? []).filter((s) => s.role === "UNIVERSE" && s.status !== "UNAVAILABLE")
   const stock = universe.find((s) => s.symbol === symbol)
   const usable = (strategies.data ?? []).filter(
     (s) => !stock || s.market_scope === "ALL" || s.market_scope === stock.market,

@@ -4,14 +4,23 @@ from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 
-from backend.api.deps import config, repository
+from backend.api import data_service
+from backend.api.deps import check_store, config, raw_store, repository
 from backend.api.errors import ApiError
 from backend.api.schemas import BarOut, StockOut
 from backend.config import AppConfig
+from backend.data.checks import ERROR, WARN, status_of
+from backend.data.raw_store import RawStore
 from backend.data.repository import Repository
+from backend.storage.checks import CheckStore
 
 router = APIRouter(prefix="/api", tags=["数据"])
+
+
+class UpdateIn(BaseModel):
+    symbols: list[str] | None = None
 
 
 def _fmt(x: float) -> str:
@@ -19,9 +28,14 @@ def _fmt(x: float) -> str:
 
 
 @router.get("/stocks", response_model=list[StockOut])
-def list_stocks(cfg: AppConfig = Depends(config), repo: Repository = Depends(repository)):
+def list_stocks(
+    cfg: AppConfig = Depends(config),
+    repo: Repository = Depends(repository),
+    store: CheckStore = Depends(check_store),
+):
     out = []
     benchmarks = {b.symbol for b in cfg.universe.benchmarks}
+    checks, runs = store.all(), store.runs()
     for s in cfg.universe.all_symbols():
         has = repo.has(s.symbol, s.market)
         first = last = updated = source = None
@@ -31,6 +45,8 @@ def list_stocks(cfg: AppConfig = Depends(config), repo: Repository = Depends(rep
             first, last = data.first_date, data.last_date
             updated = bars["downloaded_at"].iloc[-1]
             source = str(bars["source"].iloc[-1])
+        results = checks.get(s.symbol, [])
+        run = runs.get(s.symbol, {})
         out.append(
             StockOut(
                 symbol=s.symbol,
@@ -41,11 +57,59 @@ def list_stocks(cfg: AppConfig = Depends(config), repo: Repository = Depends(rep
                 first_date=first,
                 last_date=last,
                 updated_at=updated,
-                status="OK" if has else "UNAVAILABLE",
+                status=status_of(results) if has else "UNAVAILABLE",
                 source=source,
+                checked_at=run.get("checked_at"),
+                verify_source=run.get("verify_source"),
+                verify_note=run.get("verify_note"),
+                issues=sum(
+                    r["severity"] == ERROR or (r["severity"] == WARN and not r["explanation"])
+                    for r in results
+                ),
             )
         )
     return out
+
+
+@router.get("/stocks/{symbol}/checks")
+def get_checks(
+    symbol: str, cfg: AppConfig = Depends(config), store: CheckStore = Depends(check_store)
+):
+    try:
+        cfg.universe.get(symbol)
+    except KeyError as e:
+        raise ApiError(404, "UNKNOWN_SYMBOL", f"股票池中没有 {symbol}") from e
+    return [
+        {k: r[k] for k in ("date", "check", "severity", "detail", "explanation")}
+        for r in store.for_symbol(symbol)
+    ]
+
+
+@router.post("/data/update")
+def start_update(
+    body: UpdateIn,
+    cfg: AppConfig = Depends(config),
+    repo: Repository = Depends(repository),
+    raw: RawStore = Depends(raw_store),
+    store: CheckStore = Depends(check_store),
+):
+    for s in body.symbols or []:
+        try:
+            cfg.universe.get(s)
+        except KeyError as e:
+            raise ApiError(404, "UNKNOWN_SYMBOL", f"股票池中没有 {s}") from e
+    job = data_service.start_update(body.symbols, cfg, repo, raw, store)
+    if job is None:
+        raise ApiError(409, "UPDATE_RUNNING", "已有更新任务在进行，请等它结束")
+    return {"job_id": job.job_id}
+
+
+@router.get("/data/update/{job_id}")
+def update_progress(job_id: str):
+    job = data_service.get_job(job_id)
+    if job is None:
+        raise ApiError(404, "NOT_FOUND", "没有这个更新任务，服务重启后进度不保留")
+    return job.to_dict()
 
 
 @router.get("/stocks/{symbol}/bars", response_model=list[BarOut])

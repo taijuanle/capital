@@ -1,0 +1,133 @@
+# 数据检查的人工解释（docs/data-check-notes.md 有逐类说明和核对过程）。
+# 每条按 symbol、check 和日期（date 或 from/to）匹配；匹配上的 WARN 不再算“需核对”。
+# 只写核对过的具体股票和日期，不写通配，以免把以后新出现的问题一起解释掉。
+
+# ---- A 股：股权分置改革复牌首日不设涨跌幅限制 ----
+- symbol: 600519.SH
+  check: ABNORMAL_JUMP
+  date: 2006-05-25
+  explanation: 停牌 16 个交易日（2006-04-26 起）后复牌首日，2006 年股权分置改革实施后复牌首日不设涨跌幅限制；同日 10 转 10 派 3 元已由复权因子抵消
+- symbol: 000858.SZ
+  check: ABNORMAL_JUMP
+  date: 2006-03-31
+  explanation: 停牌 12 个交易日（2006-03-15 起）后复牌首日，2006 年股权分置改革实施后复牌首日不设涨跌幅限制
+- symbol: 600809.SH
+  check: ABNORMAL_JUMP
+  date: 2006-05-09
+  explanation: 停牌 16 个交易日（2006-04-10 起）后复牌首日，2006 年股权分置改革实施后复牌首日不设涨跌幅限制
+
+# ---- 美股：新浪早期价格按之后的拆股调整过，本地是当时真实成交价 ----
+- symbol: AAPL
+  check: SOURCE_DIFF
+  from: 2001-01-02
+  to: 2004-12-31
+  explanation: 新浪 2005 年以前的价格按 2005-02-28 的 1 拆 2 调整过，两边比值恰为 2；本地是当时的真实成交价
+- symbol: MSFT
+  check: SOURCE_DIFF
+  from: 2001-01-02
+  to: 2003-02-14
+  explanation: 新浪 2003-02-18 拆股之前的价格按 1 拆 2 调整过，两边比值的中位数为 2；本地是当时的真实成交价
+- symbol: NVDA
+  check: SOURCE_DIFF
+  from: 2001-01-02
+  to: 2004-12-31
+  explanation: 新浪 2005 年以前的价格按之后的拆股调整过，两边比值为 3（2006 年 1 拆 2 乘 2007 年 2 拆 3）或 6（再乘 2001 年 1 拆 2）；本地是当时的真实成交价
+- symbol: TSM
+  check: SOURCE_DIFF
+  from: 2001-01-02
+  to: 2008-07-15
+  explanation: 新浪按台积电 ADR 历年的股票股利向前调整了价格，越早差得越多，2007-06 到 2008-07 只差约 0.5%；本地是当时的真实成交价。yfinance 的拆股表没有 2007、2008 年的记录，如果这两年也发过股票股利，本地复权收益在除权日会少算约 0.5%
+
+# ---- 美股：新浪这一天是一条不完整的行情 ----
+- symbol: AAPL
+  check: SOURCE_DIFF
+  date: 2010-10-07
+  explanation: 新浪这一天的成交量只有约 324 万股（本地 1459 万股），开盘价等于下一交易日的开盘价，是一条不完整的行情；本地前后几天的价格能接上
+
+# ---- 美股：两家收盘价不同，新浪的值落在当天最高价和最低价之间 ----
+# 无法判断哪家对。回测以 yfinance 为准；注释里是两家收盘价之差。
+- {symbol: AAPL, check: SOURCE_DIFF, date: 2009-12-01, explanation: &in_range 两家收盘价不同，新浪的值在当天最高价和最低价之间，无法判断哪家对；回测以 yfinance 为准}  # 差 1.44%
+- {symbol: AAPL, check: SOURCE_DIFF, date: 2015-01-21, explanation: *in_range}  # 差 0.74%
+- {symbol: AMZN, check: SOURCE_DIFF, date: 2001-07-26, explanation: *in_range}  # 差 0.80%
+- {symbol: AMZN, check: SOURCE_DIFF, date: 2002-12-20, explanation: *in_range}  # 差 0.60%
+- {symbol: AMZN, check: SOURCE_DIFF, date: 2003-07-03, explanation: *in_range}  # 差 0.64%
+- {symbol: AMZN, check: SOURCE_DIFF, date: 2009-11-05, explanation: *in_range}  # 差 0.63%
+- {symbol: AMZN, check: SOURCE_DIFF, date: 2009-11-13, explanation: *in_range}  # 差 0.64%
+- {symbol: AMZN, check: SOURCE_DIFF, date: 2009-12-07, explanation: *in_range}  # 差 0.67%
+- {symbol: AMZN, check: SOURCE_DIFF, date: 2010-01-22, explanation: *in_range}  # 差 0.52%
+- {symbol: AMZN, check: SOURCE_DIFF, from: 2010-01-29, to: 2010-02-01, explanation: *in_range}  # 差 0.60%
+- {symbol: AMZN, check: SOURCE_DIFF, date: 2010-10-07, explanation: *in_range}  # 差 1.30%
+- {symbol: AMZN, check: SOURCE_DIFF, date: 2011-06-02, explanation: *in_range}  # 差 0.86%
+- {symbol: AVGO, check: SOURCE_DIFF, date: 2016-06-27, explanation: *in_range}  # 差 1.81%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2004-10-21, explanation: *in_range}  # 差 0.66%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2006-12-12, explanation: *in_range}  # 差 0.74%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2007-08-31, explanation: *in_range}  # 差 1.17%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2007-12-11, explanation: *in_range}  # 差 0.57%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-01-04, explanation: *in_range}  # 差 0.66%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-02-06, explanation: *in_range}  # 差 0.69%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-04-01, explanation: *in_range}  # 差 0.68%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-06-04, explanation: *in_range}  # 差 1.25%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-07-16, explanation: *in_range}  # 差 0.92%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-07-28, explanation: *in_range}  # 差 0.59%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-08-20, explanation: *in_range}  # 差 0.52%
+- {symbol: BRK-B, check: SOURCE_DIFF, from: 2008-09-15, to: 2008-09-16, explanation: *in_range}  # 差 0.53%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-09-19, explanation: *in_range}  # 差 0.99%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-09-26, explanation: *in_range}  # 差 0.56%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-10-03, explanation: *in_range}  # 差 1.02%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-10-10, explanation: *in_range}  # 差 1.77%
+- {symbol: BRK-B, check: SOURCE_DIFF, from: 2008-10-28, to: 2008-10-30, explanation: *in_range}  # 差 3.01%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-11-05, explanation: *in_range}  # 差 0.80%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-11-13, explanation: *in_range}  # 差 0.68%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-11-18, explanation: *in_range}  # 差 0.77%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-11-20, explanation: *in_range}  # 差 1.55%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-11-24, explanation: *in_range}  # 差 1.01%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-12-03, explanation: *in_range}  # 差 0.72%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-12-05, explanation: *in_range}  # 差 0.68%
+- {symbol: BRK-B, check: SOURCE_DIFF, from: 2008-12-11, to: 2008-12-15, explanation: *in_range}  # 差 0.73%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-12-18, explanation: *in_range}  # 差 1.45%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-12-22, explanation: *in_range}  # 差 1.30%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-12-24, explanation: *in_range}  # 差 0.64%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2008-12-31, explanation: *in_range}  # 差 0.75%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-01-20, explanation: *in_range}  # 差 0.80%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-02-05, explanation: *in_range}  # 差 0.56%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-02-23, explanation: *in_range}  # 差 0.76%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-02-27, explanation: *in_range}  # 差 4.82%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-03-10, explanation: *in_range}  # 差 1.47%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-03-12, explanation: *in_range}  # 差 0.53%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-03-19, explanation: *in_range}  # 差 0.61%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-03-31, explanation: *in_range}  # 差 1.67%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-04-15, explanation: *in_range}  # 差 0.86%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-04-24, explanation: *in_range}  # 差 1.04%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-04-30, explanation: *in_range}  # 差 0.60%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-05-04, explanation: *in_range}  # 差 0.52%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-05-08, explanation: *in_range}  # 差 0.51%
+- {symbol: BRK-B, check: SOURCE_DIFF, date: 2009-07-08, explanation: *in_range}  # 差 0.57%
+- {symbol: GOOGL, check: SOURCE_DIFF, date: 2015-01-21, explanation: *in_range}  # 差 0.73%
+- {symbol: LLY, check: SOURCE_DIFF, date: 2003-01-02, explanation: *in_range}  # 差 1.12%
+- {symbol: LLY, check: SOURCE_DIFF, date: 2003-03-26, explanation: *in_range}  # 差 0.52%
+- {symbol: LLY, check: SOURCE_DIFF, date: 2003-11-03, explanation: *in_range}  # 差 0.54%
+- {symbol: LLY, check: SOURCE_DIFF, date: 2016-06-27, explanation: *in_range}  # 差 0.63%
+- {symbol: MSFT, check: SOURCE_DIFF, date: 2009-12-03, explanation: *in_range}  # 差 0.50%
+- {symbol: MSFT, check: SOURCE_DIFF, date: 2009-12-18, explanation: *in_range}  # 差 0.76%
+- {symbol: MSFT, check: SOURCE_DIFF, date: 2009-12-31, explanation: *in_range}  # 差 0.55%
+- {symbol: MSFT, check: SOURCE_DIFF, date: 2010-01-28, explanation: *in_range}  # 差 0.55%
+- {symbol: MSFT, check: SOURCE_DIFF, date: 2010-12-07, explanation: *in_range}  # 差 0.52%
+- {symbol: MSFT, check: SOURCE_DIFF, date: 2012-03-16, explanation: *in_range}  # 差 0.61%
+- {symbol: MSFT, check: SOURCE_DIFF, date: 2016-06-27, explanation: *in_range}  # 差 0.96%
+- {symbol: NVDA, check: SOURCE_DIFF, date: 2009-12-03, explanation: *in_range}  # 差 0.50%
+- {symbol: NVDA, check: SOURCE_DIFF, date: 2009-12-22, explanation: *in_range}  # 差 0.72%
+- {symbol: NVDA, check: SOURCE_DIFF, date: 2010-12-07, explanation: *in_range}  # 差 0.54%
+- {symbol: QQQ, check: SOURCE_DIFF, date: 2001-04-06, explanation: *in_range}  # 差 0.96%
+- {symbol: QQQ, check: SOURCE_DIFF, date: 2001-11-21, explanation: *in_range}  # 差 0.57%
+- {symbol: QQQ, check: SOURCE_DIFF, date: 2002-06-26, explanation: *in_range}  # 差 0.79%
+- {symbol: QQQ, check: SOURCE_DIFF, date: 2002-09-03, explanation: *in_range}  # 差 0.62%
+- {symbol: QQQ, check: SOURCE_DIFF, date: 2002-10-17, explanation: *in_range}  # 差 0.68%
+- {symbol: QQQ, check: SOURCE_DIFF, date: 2002-11-01, explanation: *in_range}  # 差 2.85%
+- {symbol: QQQ, check: SOURCE_DIFF, date: 2003-04-02, explanation: *in_range}  # 差 0.80%
+- {symbol: QQQ, check: SOURCE_DIFF, date: 2016-06-27, explanation: *in_range}  # 差 0.69%
+- {symbol: SPY, check: SOURCE_DIFF, date: 2001-04-30, explanation: *in_range}  # 差 1.40%
+- {symbol: TSLA, check: SOURCE_DIFF, date: 2012-03-16, explanation: *in_range}  # 差 0.67%
+- {symbol: TSLA, check: SOURCE_DIFF, date: 2012-03-26, explanation: *in_range}  # 差 1.14%
+- {symbol: TSLA, check: SOURCE_DIFF, date: 2016-06-27, explanation: *in_range}  # 差 4.78%
+- {symbol: TSM, check: SOURCE_DIFF, date: 2010-01-26, explanation: *in_range}  # 差 0.50%
+- {symbol: TSM, check: SOURCE_DIFF, date: 2016-06-27, explanation: *in_range}  # 差 1.43%

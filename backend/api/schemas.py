@@ -19,6 +19,10 @@ class StockOut(BaseModel):
     updated_at: date | None
     status: Literal["OK", "CHECK", "UNAVAILABLE"]
     source: str | None
+    checked_at: str | None = None
+    verify_source: str | None = None
+    verify_note: str | None = None
+    issues: int = 0  # 未解释的 WARN 和 ERROR 条数
 
 
 class BarOut(BaseModel):

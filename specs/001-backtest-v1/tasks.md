@@ -234,16 +234,16 @@ description: "股票回测模拟器第一版的任务清单"
 
 ### Tests for User Story 6
 
-- [ ] T099 [P] [US6] 写 `tests/unit/test_checks.py`：缺失交易日、OHLC 大小关系、非涨跌停日异常跳变、双源差异超过 0.5%、重复日期，各给一个用例（data-model.md DataCheckResult.check、DataCheckResult.severity）
-- [ ] T100 [P] [US6] 写 `tests/integration/test_incremental_update.py`：已是最新时不改动任何文件；删掉一天后只补这一天
+- [x] T099 [P] [US6] 写 `tests/unit/test_checks.py`：缺失交易日、OHLC 大小关系、非涨跌停日异常跳变、双源差异超过 0.5%、重复日期，各给一个用例（data-model.md DataCheckResult.check、DataCheckResult.severity）
+- [x] T100 [P] [US6] 写 `tests/integration/test_incremental_update.py`：已是最新时不改动任何文件；删掉一天后只补这一天
 
 ### Implementation for User Story 6
 
-- [ ] T101 [P] [US6] 实现 `backend/data/sources/akshare_source.py`（A 股新浪、美股新浪，作为校验源）；参考 akshare-one 的统一字段和失败换源写法（复制改写，文件头注明出处）
-- [ ] T102 [US6] 复制改写 Qlib `scripts/check_data_health.py` 为 `backend/data/checks.py`，结果写入 DuckDB 表 `data_checks`；更新 `THIRD_PARTY_NOTICES.md`
-- [ ] T103 [US6] 下载全部 23 只股票和 3 个基准，运行检查，并在 `docs/data-check-notes.md` 中逐条解释 WARN（SC-010 计时）
-- [ ] T104 [US6] 在 `backend/api/routers/data.py` 加入 `GET /api/stocks/{symbol}/checks`、`POST /api/data/update`、`GET /api/data/update/{job_id}`；股票状态按 data-model.md DataCheckResult 的规则汇总
-- [ ] T105 [US6] 实现 `frontend/src/pages/DataPage.tsx`：股票列表、区间、来源、更新时间、状态，检查明细，更新按钮和进度
+- [x] T101 [P] [US6] 实现 `backend/data/sources/akshare_source.py`（A 股新浪、美股新浪，作为校验源）；参考 akshare-one 的统一字段和失败换源写法（复制改写，文件头注明出处）
+- [x] T102 [US6] 复制改写 Qlib `scripts/check_data_health.py` 为 `backend/data/checks.py`，结果写入 DuckDB 表 `data_checks`；更新 `THIRD_PARTY_NOTICES.md`
+- [x] T103 [US6] 下载全部 23 只股票和 3 个基准，运行检查，并在 `docs/data-check-notes.md` 中逐条解释 WARN（SC-010 计时）
+- [x] T104 [US6] 在 `backend/api/routers/data.py` 加入 `GET /api/stocks/{symbol}/checks`、`POST /api/data/update`、`GET /api/data/update/{job_id}`；股票状态按 data-model.md DataCheckResult 的规则汇总
+- [x] T105 [US6] 实现 `frontend/src/pages/DataPage.tsx`：股票列表、区间、来源、更新时间、状态，检查明细，更新按钮和进度
 
 **Checkpoint**: quickstart.md 第 5 节 US6 一行通过
 

@@ -6,6 +6,8 @@
 |---|---|---|---|---|
 | `backend/engine/constants.py` | vn.py | `vnpy/trader/constant.py` | 799f1db7 | MIT |
 | `backend/engine/objects.py` | vn.py | `vnpy/trader/object.py` | 799f1db7 | MIT |
+| `backend/data/checks.py` | Qlib | `scripts/check_data_health.py` | 8a16503 | MIT |
+| `backend/data/sources/akshare_source.py` | akshare-one | `src/akshare_one/modules/historical/sina.py`、`src/akshare_one/modules/utils.py` | 8375f9d | MIT |
 
 ## 许可全文出处
 

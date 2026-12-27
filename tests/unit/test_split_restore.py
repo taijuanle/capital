@@ -59,6 +59,40 @@ def test_back_factor_has_no_jump_on_split(nvda):
     assert ret == pytest.approx(121.79 / 120.888 - 1, abs=1e-4)
 
 
+def test_split_on_closed_day_goes_to_next_session():
+    """2001-09-12 英伟达 1 拆 2，当天因 9·11 休市；yfinance 把拆股标在 09-10 那一行。
+
+    数值取自 2026-12-27 下载的原始文件（已按之后的全部拆股调整）。
+    """
+    bars = pd.DataFrame(
+        {
+            "date": ["2001-09-07", "2001-09-10", "2001-09-17"],
+            "open": ["0.31666699051856995", "0.3223330080509186", "0.29600000381469727"],
+            "high": ["0.33000001311302185", "0.32729199528694153", "0.3032500147819519"],
+            "low": ["0.3149999976158142", "0.30912500619888306", "0.2818329930305481"],
+            "close": ["0.3250829875469208", "0.3156670033931732", "0.28325000405311584"],
+            "volume": ["1970256000", "1872360000", "1138596000"],
+            "dividends": ["0.0", "0.0", "0.0"],
+            "splits": ["0.0", "2.0", "0.0"],
+        }
+    )
+    splits = pd.DataFrame(
+        {
+            "date": ["2001-09-12", "2006-04-07", "2007-09-11", "2021-07-20", "2024-06-10"],
+            "ratio": ["2.0", "2.0", "1.5", "4.0", "10.0"],
+        }
+    )
+    r = build_us("NVDA", [(date(2026, 12, 27), bars, splits)])
+    b = r.bars.set_index("date")
+    assert b.loc[date(2001, 9, 10), "preclose"] == pytest.approx(b.loc[date(2001, 9, 7), "close"])
+    assert b.loc[date(2001, 9, 17), "preclose"] == pytest.approx(
+        b.loc[date(2001, 9, 10), "close"] / 2
+    )
+    assert list(r.actions["ex_date"]) == [date(2001, 9, 17)]
+    adj = b["close"] * b["adj_factor_back"]
+    assert abs(adj[date(2001, 9, 17)] / adj[date(2001, 9, 10)] - 1) < 0.15
+
+
 def test_source_and_download_date(nvda):
     assert set(nvda.bars["source"]) == {"yfinance+split_restore"}
     assert set(nvda.bars["downloaded_at"]) == {date(2026, 12, 27)}

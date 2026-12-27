@@ -11,6 +11,27 @@ export interface Stock {
   updated_at: string | null
   status: "OK" | "CHECK" | "UNAVAILABLE"
   source: string | null
+  checked_at: string | null
+  verify_source: string | null
+  verify_note: string | null
+  /** 未解释的 WARN 和 ERROR 条数 */
+  issues: number
+}
+
+export interface DataCheck {
+  date: string
+  check: "MISSING_DAY" | "OHLC_ORDER" | "ABNORMAL_JUMP" | "SOURCE_DIFF" | "DUPLICATE"
+  severity: "INFO" | "WARN" | "ERROR"
+  detail: Record<string, unknown>
+  explanation: string | null
+}
+
+export interface UpdateJob {
+  job_id: string
+  status: "RUNNING" | "DONE"
+  done: number
+  total: number
+  messages: string[]
 }
 
 export interface Bar {
@@ -439,6 +460,9 @@ export interface BarsQuery {
 
 export const api = {
   stocks: () => get<Stock[]>("/stocks"),
+  checks: (symbol: string) => get<DataCheck[]>(`/stocks/${encodeURIComponent(symbol)}/checks`),
+  startUpdate: (symbols?: string[]) => post<{ job_id: string }>("/data/update", { symbols }),
+  updateJob: (id: string) => get<UpdateJob>(`/data/update/${id}`),
   bars: (symbol: string, q: BarsQuery = {}) =>
     get<Bar[]>(`/stocks/${encodeURIComponent(symbol)}/bars`, { ...q }),
   strategies: () => get<StrategySummary[]>("/strategies"),

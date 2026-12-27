@@ -274,7 +274,7 @@ export function BacktestPage() {
   const [cash, setCash] = useState("")
   const [filledFrom, setFilledFrom] = useState<string | null>(null)
 
-  const universe = (stocks.data ?? []).filter((s) => s.role === "UNIVERSE" && s.status === "OK")
+  const universe = (stocks.data ?? []).filter((s) => s.role === "UNIVERSE" && s.status !== "UNAVAILABLE")
   const stock = universe.find((s) => s.symbol === symbol)
   const usable = useMemo(
     () =>

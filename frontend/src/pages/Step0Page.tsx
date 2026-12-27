@@ -31,7 +31,7 @@ export function Step0Page() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const available = (stocks.data ?? []).filter((s) => s.status === "OK")
+  const available = (stocks.data ?? []).filter((s) => s.status !== "UNAVAILABLE")
   const current = bars[bars.length - 1]
 
   async function load() {

@@ -10,11 +10,11 @@
 
 | 方法与路径 | 说明 | 返回 |
 |---|---|---|
-| `GET /api/stocks` | 股票池和基准 | `[{symbol, name, market, board, role, first_date, last_date, updated_at, status, source}]`，status 取 `OK`、`CHECK`、`UNAVAILABLE` |
+| `GET /api/stocks` | 股票池和基准 | `[{symbol, name, market, board, role, first_date, last_date, updated_at, status, source, checked_at, verify_source, verify_note, issues}]`，status 取 `OK`、`CHECK`、`UNAVAILABLE`：没有数据或有 ERROR 为 `UNAVAILABLE`，有未解释的 WARN 为 `CHECK`；`issues` 是未解释的 WARN 和 ERROR 条数；`verify_note` 是校验源下载失败的原因 |
 | `GET /api/stocks/{symbol}/bars?start&end&after&limit&adjust=none\|fwd` | 日线，图表用。`after` 只返回该日之后的日线，配合 `limit` 取前几根，用于逐日推进；不带 `after` 时 `limit` 取最后几根。重放和逐日推进只用 `adjust=none`，前复权价会随之后的分红送股变化，会泄露未来信息 | `[{date, open, high, low, close, volume, trade_status}]` |
 | `GET /api/stocks/{symbol}/checks` | 数据检查结果 | `[{date, check, severity, detail, explanation}]` |
-| `POST /api/data/update` | 增量更新，body 为 `{symbols?: []}`，不传表示全部 | `{job_id}` |
-| `GET /api/data/update/{job_id}` | 更新进度 | `{status, done, total, messages: []}` |
+| `POST /api/data/update` | 增量更新，body 为 `{symbols?: []}`，不传表示全部。逐只下载主数据源、下载校验源、检查。同一时间只允许一个任务，已有任务时返回 409 `UPDATE_RUNNING` | `{job_id}` |
+| `GET /api/data/update/{job_id}` | 更新进度，status 取 `RUNNING`、`DONE`。进度只在内存里，服务重启后返回 404 | `{job_id, status, done, total, messages: []}` |
 
 ## 策略
 

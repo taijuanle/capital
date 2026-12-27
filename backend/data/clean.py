@@ -156,12 +156,37 @@ def restore_us_chunk(bars: pd.DataFrame, splits: pd.DataFrame, downloaded_at: da
     return out
 
 
+def _split_days(days: pd.Series, chunks) -> np.ndarray:
+    """每个拆股记在拆股日当天或之后的第一个交易日。
+
+    不用日线表里的 splits 列：拆股日休市时（如 2001-09-12 英伟达拆股，9·11 后休市），
+    yfinance 会把拆股标在休市前的最后一个交易日上，前收盘价就会除错一天。
+    """
+    known: dict[date, float] = {}
+    for downloaded_at, _, splits in chunks:
+        if splits is None or not len(splits):
+            continue
+        for sd, r in zip(
+            pd.to_datetime(splits["date"]).dt.date, _num(splits["ratio"]), strict=True
+        ):
+            if sd <= downloaded_at and r > 0:
+                known[sd] = float(r)
+    ratio = np.ones(len(days))
+    values = days.to_numpy()
+    for sd, r in known.items():
+        i = int(np.searchsorted(values, sd))
+        if 0 < i < len(values):
+            ratio[i] *= r
+    return ratio
+
+
 def build_us(symbol: str, chunks: list[tuple[date, pd.DataFrame, pd.DataFrame]]) -> CleanResult:
     """chunks: [(下载日期, yfinance bars 原表, 完整拆股原表)]"""
     restored = [restore_us_chunk(b, s, d) for d, b, s in chunks]
     raw = pd.concat(restored, ignore_index=True)
     raw = raw.sort_values(["date", "downloaded_at"]).drop_duplicates("date", keep="first")
     raw = raw.reset_index(drop=True)
+    raw["split_ratio"] = _split_days(raw["date"], chunks)
 
     bars = raw[["date", "open", "high", "low", "close", "volume"]].copy()
     prev_close = bars["close"].shift(1)

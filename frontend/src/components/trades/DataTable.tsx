@@ -14,15 +14,26 @@ interface Props<T> {
   columns: Column<T>[]
   rowKey: (row: T, i: number) => string
   empty: string
+  onRowClick?: (row: T) => void
+  isSelected?: (row: T) => boolean
+  maxHeight?: string
 }
 
 /** 回测结果里的明细表：表头固定，内容过长时在框内滚动 */
-export function DataTable<T>({ rows, columns, rowKey, empty }: Props<T>) {
+export function DataTable<T>({
+  rows,
+  columns,
+  rowKey,
+  empty,
+  onRowClick,
+  isSelected,
+  maxHeight = "max-h-[440px]",
+}: Props<T>) {
   if (rows.length === 0) {
     return <p className="py-6 text-sm text-muted-foreground">{empty}</p>
   }
   return (
-    <div className="max-h-[440px] overflow-auto">
+    <div className={cn(maxHeight, "overflow-auto")}>
       <table className="w-full border-collapse text-sm">
         <thead className="sticky top-0 bg-card">
           <tr className="border-b text-left text-muted-foreground">
@@ -41,7 +52,15 @@ export function DataTable<T>({ rows, columns, rowKey, empty }: Props<T>) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={rowKey(r, i)} className="border-b border-border/60 last:border-0">
+            <tr
+              key={rowKey(r, i)}
+              onClick={onRowClick && (() => onRowClick(r))}
+              className={cn(
+                "border-b border-border/60 last:border-0",
+                onRowClick && "cursor-pointer hover:bg-muted/50",
+                isSelected?.(r) && "bg-muted",
+              )}
+            >
               {columns.map((c) => (
                 <td
                   key={c.title}

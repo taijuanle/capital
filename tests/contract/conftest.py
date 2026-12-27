@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 from backend.api import deps
 from backend.api.main import app
 from backend.data.clean import CleanResult
+from backend.data.raw_store import RawStore
 from backend.data.repository import Repository
+from backend.storage.checks import CheckStore
 from backend.storage.db import Database
 from backend.storage.replays import ReplayStore
 from backend.storage.runs import RunStore
@@ -46,6 +48,8 @@ def client(tmp_path):
     app.dependency_overrides[deps.repository] = lambda: repo
     app.dependency_overrides[deps.run_store] = lambda: RunStore(db)
     app.dependency_overrides[deps.replay_store] = lambda: ReplayStore(db)
+    app.dependency_overrides[deps.check_store] = lambda: CheckStore(db)
+    app.dependency_overrides[deps.raw_store] = lambda: RawStore(tmp_path / "raw")
     yield TestClient(app)
     app.dependency_overrides.clear()
     db.close()

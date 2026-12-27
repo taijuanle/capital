@@ -59,9 +59,10 @@ def update_symbol(
     raw: RawStore,
     repo: Repository,
     now: datetime,
+    source=None,
 ) -> dict:
     source_name = cfg.universe.sources[stock.market].primary
-    source = SOURCES[source_name]()
+    source = source or SOURCES[source_name]()
     end = last_complete_day(stock.market, now)
     if repo.has(stock.symbol, stock.market):
         start = repo.load(stock.symbol, stock.market).last_date + timedelta(days=1)

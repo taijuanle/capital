@@ -45,6 +45,25 @@ SCHEMA = [
         run_id VARCHAR
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS data_checks (
+        symbol VARCHAR NOT NULL,
+        checked_at TIMESTAMP NOT NULL,
+        "check" VARCHAR NOT NULL,
+        date DATE NOT NULL,
+        detail JSON NOT NULL,
+        severity VARCHAR NOT NULL,
+        explanation VARCHAR
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS data_check_runs (
+        symbol VARCHAR PRIMARY KEY,
+        checked_at TIMESTAMP NOT NULL,
+        verify_source VARCHAR,
+        verify_note VARCHAR
+    )
+    """,
 ]
 
 
