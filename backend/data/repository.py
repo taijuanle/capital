@@ -57,6 +57,10 @@ class SymbolData:
         self._high_adj = _readonly(self._bars["high"].to_numpy(dtype=float) * f)
         self._low_adj = _readonly(self._bars["low"].to_numpy(dtype=float) * f)
         self._open_adj = _readonly(self._bars["open"].to_numpy(dtype=float) * f)
+        status = self._bars.get("trade_status")
+        trading = np.ones(len(self._bars), bool) if status is None else status.eq("TRADING")
+        self._trading = np.array(trading, dtype=bool)
+        self._trading.flags.writeable = False
         self._actions = actions if actions is not None else pd.DataFrame()
         self._valuation = None
         self._valuation_full = valuation if valuation is not None else pd.DataFrame()
@@ -199,6 +203,11 @@ class HistoryView:
     @property
     def open_adj(self) -> np.ndarray:
         return self._cut(self._data._open_adj)
+
+    @property
+    def trading(self) -> np.ndarray:
+        """当天是否正常交易；停牌日为 False（价格是停牌前收盘价，没有真实波动）。"""
+        return self._cut(self._data._trading)
 
     @property
     def close(self) -> float:

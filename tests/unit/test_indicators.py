@@ -172,6 +172,92 @@ def test_holding_days_counts_trading_days_since_first_buy():
     _eq(_calc("holding_days", d, account=acc, state=RoundState()), [NAN])
 
 
+def _walk(n, seed=1):
+    rng = np.random.default_rng(seed)
+    close = 50 * np.exp(np.cumsum(rng.normal(0, 0.02, n)))
+    spread = close * rng.uniform(0.005, 0.04, n)
+    low = close - spread * rng.uniform(0, 1, n)
+    return close, low + spread, low
+
+
+def test_macd_matches_formula():
+    close, _, _ = _walk(400)
+    d = _data(close)
+    s = pd.Series(close)
+    dif = s.ewm(span=12, adjust=False).mean() - s.ewm(span=26, adjust=False).mean()
+    dea = dif.ewm(span=9, adjust=False).mean()
+    # 起点的取法不同（TA-Lib 用前 N 天平均作起点），差异随天数按指数衰减，300 天后可忽略
+    tail = slice(300, None)
+    for line, expected in (("dif", dif), ("dea", dea), ("hist", dif - dea)):
+        got = _calc("macd", d, {"line": line})
+        np.testing.assert_allclose(got[tail], expected.to_numpy()[tail], rtol=1e-7, atol=1e-9)
+    got = _calc("macd", d, {"line": "dif"})
+    assert np.isnan(got[:33]).all() and not np.isnan(got[33:]).any()
+
+
+def test_bollinger_hand_case():
+    d = _data([1, 2, 3])
+    sd = np.sqrt(2 / 3)
+    _eq(_calc("bollinger", d, {"n": 3, "band": "middle"}), [NAN, NAN, 2])
+    _eq(_calc("bollinger", d, {"n": 3, "band": "upper"}), [NAN, NAN, 2 + 2 * sd])
+    _eq(_calc("bollinger", d, {"n": 3, "band": "lower", "k": 1}), [NAN, NAN, 2 - sd])
+
+
+def test_bollinger_matches_formula():
+    close, _, _ = _walk(120)
+    s = pd.Series(close)
+    mid = s.rolling(20).mean()
+    sd = s.rolling(20).std(ddof=0)
+    d = _data(close)
+    for band, expected in (("upper", mid + 2 * sd), ("middle", mid), ("lower", mid - 2 * sd)):
+        np.testing.assert_allclose(
+            _calc("bollinger", d, {"band": band}), expected, rtol=1e-9, equal_nan=True
+        )
+
+
+def _rsrs_by_polyfit(high, low, n, m, day):
+    betas = [
+        np.polyfit(low[t - n + 1 : t + 1], high[t - n + 1 : t + 1], 1)[0]
+        for t in range(day - m + 1, day + 1)
+    ]
+    return (betas[-1] - np.mean(betas)) / np.std(betas)
+
+
+def test_rsrs_matches_daily_polyfit():
+    close, high, low = _walk(200, seed=7)
+    d = _data(close, high, low)
+    got = _calc("rsrs", d, {"n": 10, "m": 50})
+    first = 10 + 50 - 2
+    assert np.isnan(got[:first]).all() and not np.isnan(got[first:]).any()
+    for day in (first, 100, 150, 199):
+        assert got[day] == pytest.approx(_rsrs_by_polyfit(high, low, 10, 50, day), rel=1e-9)
+
+
+def test_rsrs_skips_suspended_days():
+    close, high, low = _walk(120, seed=3)
+    d = _data(close, high, low)
+    plain = _calc("rsrs", d, {"n": 5, "m": 20})
+    # 第 60–74 天插入停牌：价格停在前一天收盘价，最高 = 最低
+    bars = d._bars.copy()
+    pause = bars.iloc[[59] * 15].copy()
+    pause[["open", "high", "low"]] = bars.at[59, "close"]
+    pause["trade_status"] = "SUSPENDED"
+    both = pd.concat([bars.iloc[:60], pause, bars.iloc[60:]], ignore_index=True)
+    both["date"] = list(pd.bdate_range("2024-01-01", periods=len(both)).date)
+    got = _calc("rsrs", SymbolData("X", both), {"n": 5, "m": 20})
+    assert np.isnan(got[60:75]).all()
+    _eq(np.r_[got[:60], got[75:]], plain)
+
+
+def test_rsrs_flat_lows_only_blank_their_windows():
+    close, high, low = _walk(150, seed=5)
+    low[40:46] = low[39]  # 第 39–45 天最低价相同，n=5 时第 43–45 天斜率无值
+    got = _calc("rsrs", _data(close, high, low), {"n": 5, "m": 20})
+    blank = np.flatnonzero(np.isnan(got[23:])) + 23
+    assert blank.tolist() == list(range(43, 45 + 20))
+    assert got[90] == pytest.approx(_rsrs_by_polyfit(high, low, 5, 20, 90), rel=1e-9)
+
+
 def test_every_indicator_has_a_value_test():
     tested = {
         "close",
@@ -179,6 +265,9 @@ def test_every_indicator_has_a_value_test():
         "ema",
         "rsi",
         "atr",
+        "macd",
+        "bollinger",
+        "rsrs",
         "highest",
         "lowest",
         "drawdown_from_high",

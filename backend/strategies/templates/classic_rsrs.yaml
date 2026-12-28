@@ -1,0 +1,27 @@
+id: builtin.rsrs
+name: RSRS 择时
+origin: BUILTIN
+market_scope: ALL
+version: 1
+
+params:
+  n: {label: 回归天数, type: int, default: 18, min: 5, max: 100}
+  m: {label: 标准分天数, type: int, default: 600, min: 20, max: 2000}
+  buy_z: {label: 标准分高于多少买入, type: float, default: 0.7, min: 0, max: 3}
+  sell_z: {label: 标准分低于多少卖出, type: float, default: -0.7, min: -3, max: 0}
+
+entry:
+  all:
+    - {indicator: rsrs, params: {n: "${n}", m: "${m}"}, op: ">", value: "${buy_z}"}
+
+exit:
+  - when: {indicator: rsrs, params: {n: "${n}", m: "${m}"}, op: "<", value: "${sell_z}"}
+    sell: {kind: POSITION_PERCENT, value: 1.0}
+
+sizing: {kind: TARGET_PERCENT, value: 1.0}
+
+guide:
+  rule: 每天用最近 18 个交易日的最高价对最低价做回归，斜率越大，说明上方阻力相对下方支撑越弱、越容易往上走。把今天的斜率和最近 600 天的斜率比，算出标准分；标准分高于 0.7 时第二天开盘全仓买入，低于 −0.7 时第二天开盘全部卖出，中间不动。
+  market_fit: 研报在沪深 300 指数上检验，适合流动性好、走势较平稳的大盘股或指数类标的。个股受消息影响大，最高价、最低价的关系不稳定，效果通常不如指数。需要约 617 个交易日（两年半）的历史才有第一个信号，上市不久的股票前期不会买入。
+  params_text: 回归天数越短越灵敏；标准分天数越长，比较的基准越稳定，但开始出信号越晚。买入线越高、卖出线越低，交易越少，进出越迟。停牌日不参与计算。
+  source: 光大证券金融工程研报《基于阻力支撑相对强度（RSRS）的市场择时》（2017 年 5 月）的标准分方法，按研报原文公式实现（N = 18、M = 600、阈值 ±0.7），只做多。

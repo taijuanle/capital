@@ -109,15 +109,15 @@ description: "股票回测模拟器第二版的任务清单"
 
 ### Tests for User Story 4
 
-- [ ] T029 [P] [US4] 在 `tests/unit/test_indicators.py` 加 `macd`、`bollinger`、`rsrs`、`pb_percentile` 的数值测试：MACD、布林带与 pandas 按公式独立计算的结果一致；RSRS 在抽样日期上与 `numpy.polyfit` 逐日回归一致；`test_every_indicator_has_a_value_test` 自动覆盖新指标
-- [ ] T030 [P] [US4] 在 `tests/lookahead/` 的指标截断测试中加入新指标
-- [ ] T031 [P] [US4] 写 `tests/integration/test_new_strategies.py`：宁德时代上三个策略各抽 3 笔成交，信号日的指标值满足说明页的条件、成交在下一个交易日（SC-007）；RSRS 的结果说明写明信号起始日
+- [x] T029 [P] [US4] 在 `tests/unit/test_indicators.py` 加 `macd`、`bollinger`、`rsrs`、`pb_percentile` 的数值测试：MACD、布林带与 pandas 按公式独立计算的结果一致；RSRS 在抽样日期上与 `numpy.polyfit` 逐日回归一致；`test_every_indicator_has_a_value_test` 自动覆盖新指标
+- [x] T030 [P] [US4] 在 `tests/lookahead/` 的指标截断测试中加入新指标
+- [x] T031 [P] [US4] 写 `tests/integration/test_new_strategies.py`：宁德时代上三个策略各抽 3 笔成交，信号日的指标值满足说明页的条件、成交在下一个交易日（SC-007）；RSRS 的结果说明写明信号起始日
 
 ### Implementation for User Story 4
 
-- [ ] T032 [US4] 在 `backend/strategies/indicators.py` 实现 `macd`、`bollinger`、`rsrs`
-- [ ] T033 [US4] 写 `backend/strategies/templates/classic_rsrs.yaml`、`classic_bollinger.yaml`、`classic_macd.yaml`（含说明四部分和来源）；在 `reference/README.md` 登记来源
-- [ ] T034 [US4] `RuleStrategy` 记录买入条件第一次可以判断的日期；晚于区间开始时，结果说明写“指标从某日起才有值，此前不会产生信号”
+- [x] T032 [US4] 在 `backend/strategies/indicators.py` 实现 `macd`、`bollinger`、`rsrs`
+- [x] T033 [US4] 写 `backend/strategies/templates/classic_rsrs.yaml`、`classic_bollinger.yaml`、`classic_macd.yaml`（含说明四部分和来源）；在 `reference/README.md` 登记来源
+- [x] T034 [US4] `RuleStrategy` 记录买入条件第一次可以判断的日期；晚于区间开始时，结果说明写“指标从某日起才有值，此前不会产生信号”
 
 **Checkpoint**: quickstart.md 第 4 节通过
 

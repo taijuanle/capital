@@ -12,6 +12,9 @@ CLASSIC = {
     "builtin.breakout",
     "builtin.rsi",
     "builtin.ma_market_filter",
+    "builtin.macd",
+    "builtin.bollinger",
+    "builtin.rsrs",
 }
 
 
@@ -32,7 +35,7 @@ def base(**kw) -> dict:
     return d
 
 
-def test_six_classic_strategies_load():
+def test_classic_strategies_load():
     assert CLASSIC <= set(builtin_raw())
     for sid in CLASSIC:
         d = load(sid)

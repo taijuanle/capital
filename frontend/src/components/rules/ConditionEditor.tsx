@@ -96,6 +96,12 @@ const CHOICE_LABEL: Record<string, string> = {
   high: "最高价",
   low: "最低价",
   close: "收盘价",
+  dif: "快线 DIF",
+  dea: "慢线 DEA",
+  hist: "柱",
+  upper: "上轨",
+  middle: "中轨",
+  lower: "下轨",
 }
 
 function ConditionRow({

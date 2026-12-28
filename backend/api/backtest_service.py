@@ -25,6 +25,7 @@ from backend.market.cn import CNRules
 from backend.market.us import USRules
 from backend.storage.runs import RunRecord, RunStore
 from backend.storage.serialize import build_result
+from backend.strategies.components import Evaluator
 from backend.strategies.definition import (
     StrategyDefinition,
     StrategyError,
@@ -32,7 +33,7 @@ from backend.strategies.definition import (
     valuation_needs,
     warnings,
 )
-from backend.strategies.indicators import VALUATION_FIELD, VALUATION_LABEL
+from backend.strategies.indicators import VALUATION_FIELD, VALUATION_LABEL, IndicatorInput
 from backend.strategies.rule_strategy import RuleStrategy, fund_plan_of
 
 MARKET_NAME = {"CN": " A 股", "US": "美股"}
@@ -158,6 +159,27 @@ def resolve_for(raw: dict, params: dict | None, stock: StockConfig) -> StrategyD
     return definition
 
 
+def _signal_start_notes(
+    definition: StrategyDefinition,
+    data: SymbolData,
+    benchmark: SymbolData | None,
+    start: date,
+    end: date,
+) -> list[str]:
+    """买入条件里的指标要攒够天数才有值；晚于区间开始时说明此前不会买入。"""
+    view = data.view_at(min(end, data.last_date))
+    bview = None
+    if benchmark is not None and benchmark.first_date <= view.today:
+        bview = benchmark.view_at(view.today)
+    idx, label = Evaluator(IndicatorInput(view, bview)).entry_ready(definition)
+    if idx is None:
+        return [f"买入条件用到的“{label}”在所选区间内一直没有值，不会产生买入信号"]
+    ready = view.dates[idx]
+    if ready > max(start, data.first_date):
+        return [f"买入条件用到的“{label}”从 {ready} 起才有值，此前不会产生买入信号"]
+    return []
+
+
 def prepare(
     req: BacktestRequest, cfg: AppConfig, repo: Repository, raw: dict | None = None
 ) -> Setup:
@@ -201,6 +223,8 @@ def prepare(
             notes.append(
                 f"{stock.name}的{VALUATION_LABEL[need]}从 {since} 才有，此前估值类条件不成立"
             )
+    if not (uses_benchmark and benchmark is None):
+        notes += _signal_start_notes(definition, data, benchmark, start, end)
     effective = BacktestRequest(req.symbol, req.strategy_id, start, end, req.params, cash)
     return Setup(effective, stock, data, raw, definition, benchmark, bsym, bmarket, tuple(notes))
 

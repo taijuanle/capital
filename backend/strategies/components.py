@@ -6,8 +6,13 @@ import math
 
 import numpy as np
 
-from backend.strategies.definition import Condition, ConditionGroup, IndicatorRef
-from backend.strategies.indicators import IndicatorInput, compute
+from backend.strategies.definition import (
+    Condition,
+    ConditionGroup,
+    IndicatorRef,
+    StrategyDefinition,
+)
+from backend.strategies.indicators import REGISTRY, IndicatorInput, compute
 
 
 class Evaluator:
@@ -67,3 +72,33 @@ class Evaluator:
         if not self.check_all(g.all):
             return False
         return not g.any or any(self.check(c) for c in g.any)
+
+    # ---- 买入条件最早哪天能判断 ----
+
+    def _ready(self, c: Condition) -> tuple[int | None, str]:
+        """条件里的指标都有值的第一天（下标）；None 表示一直没有值。估值和持仓类不算。"""
+        refs = [(c.indicator, c.params)]
+        if isinstance(c.value, IndicatorRef):
+            refs.append((c.value.indicator, c.value.params))
+        first, label = 0, ""
+        for name, params in refs:
+            spec = REGISTRY[name]
+            if spec.kind == "state" or spec.needs_valuation:
+                continue
+            valid = np.flatnonzero(~np.isnan(self.series(name, params)))
+            if not len(valid):
+                return None, spec.label
+            if valid[0] >= first:
+                first, label = int(valid[0]), spec.label
+        return first, label
+
+    def entry_ready(self, d: StrategyDefinition) -> tuple[int | None, str]:
+        """环境过滤和建仓条件都能判断的第一天（下标）和拖到最晚的指标。"""
+        need = [self._ready(c) for c in [*d.environment, *d.entry.all]]
+        if d.entry.any:
+            ready = [r for r in (self._ready(c) for c in d.entry.any) if r[0] is not None]
+            need.append(min(ready) if ready else (None, self._ready(d.entry.any[0])[1]))
+        if not need:
+            return 0, ""
+        never = [r for r in need if r[0] is None]
+        return never[0] if never else max(need)

@@ -1,0 +1,33 @@
+id: builtin.macd
+name: MACD 金叉死叉
+origin: BUILTIN
+market_scope: ALL
+version: 1
+
+params:
+  fast: {label: 快线天数, type: int, default: 12, min: 2, max: 100}
+  slow: {label: 慢线天数, type: int, default: 26, min: 5, max: 250}
+  signal: {label: DEA 天数, type: int, default: 9, min: 2, max: 100}
+
+entry:
+  all:
+    - indicator: macd
+      params: {fast: "${fast}", slow: "${slow}", signal: "${signal}", line: dif}
+      op: cross_above
+      value: {indicator: macd, params: {fast: "${fast}", slow: "${slow}", signal: "${signal}", line: dea}}
+
+exit:
+  - when:
+      indicator: macd
+      params: {fast: "${fast}", slow: "${slow}", signal: "${signal}", line: dif}
+      op: "<"
+      value: {indicator: macd, params: {fast: "${fast}", slow: "${slow}", signal: "${signal}", line: dea}}
+    sell: {kind: POSITION_PERCENT, value: 1.0}
+
+sizing: {kind: TARGET_PERCENT, value: 1.0}
+
+guide:
+  rule: 快线 DIF（12 日指数均线 − 26 日指数均线）从下往上穿过慢线 DEA（DIF 的 9 日指数均线）的当天收盘后，第二天开盘全仓买入；之后只要 DIF 在 DEA 下方，第二天开盘全部卖出。卖出后要等下一次上穿才再买。
+  market_fit: 适合有一段段趋势的行情；横盘震荡时 DIF 和 DEA 反复交叉，会频繁买卖、被手续费和小亏损消耗。信号比双均线快，但也更容易被假突破骗。
+  params_text: 默认 12、26、9 是 MACD 发明者的原始设置，也是各家行情软件的默认值。快线、慢线越短，信号越多越灵敏；DEA 天数越长，交叉越少、越迟。前 33 个交易日没有值，不会产生信号。
+  source: Gerald Appel 1979 年提出的 MACD，金叉买入、死叉卖出是它最常见的用法；指标按 TA-Lib 的 MACD 计算，只做多。

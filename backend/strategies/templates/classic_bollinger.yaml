@@ -1,0 +1,30 @@
+id: builtin.bollinger
+name: 布林带超跌反弹
+origin: BUILTIN
+market_scope: ALL
+version: 1
+
+params:
+  n: {label: 布林带天数, type: int, default: 20, min: 5, max: 250}
+  k: {label: 几倍标准差, type: float, default: 2.0, min: 1.0, max: 4.0}
+
+entry:
+  all:
+    - indicator: close
+      op: "<"
+      value: {indicator: bollinger, params: {n: "${n}", k: "${k}", band: lower}}
+
+exit:
+  - when:
+      indicator: close
+      op: ">"
+      value: {indicator: bollinger, params: {n: "${n}", k: "${k}", band: middle}}
+    sell: {kind: POSITION_PERCENT, value: 1.0}
+
+sizing: {kind: TARGET_PERCENT, value: 1.0}
+
+guide:
+  rule: 收盘价跌到布林带下轨（20 日均线 − 2 倍 20 日标准差）以下时，第二天开盘全仓买入；收盘价回到中轨（20 日均线）以上时，第二天开盘全部卖出。
+  market_fit: 适合在一个价格区间里来回波动的股票，赚的是“跌过头再弹回来”的钱。在持续下跌中，股价会贴着下轨一路走低，买入后迟迟回不到中轨，亏损可能很大；这个策略没有止损。
+  params_text: 默认 20 天、2 倍标准差是布林本人推荐的设置。倍数越大，下轨越低，买入机会越少但位置越极端；天数越长，轨道越平滑、反应越慢。
+  source: John Bollinger《Bollinger on Bollinger Bands》（2001），收盘价跌破下轨视为超跌、回到中轨视为修复；指标按 TA-Lib 的 BBANDS 计算（总体标准差），只做多。
