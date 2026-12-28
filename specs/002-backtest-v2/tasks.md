@@ -145,7 +145,7 @@ description: "股票回测模拟器第二版的任务清单"
 
 ## Phase 7: Polish
 
-- [ ] T039 [P] 更新 Playwright 测试：参数稳健性跑一个 2×2 网格；导出报告链接可下载；费用改动后能运行
-- [ ] T040 [P] 更新 `docs/product-plan.md`：第二版已完成的内容、美股只有市盈率、网格上限等
+- [x] T039 [P] 更新 Playwright 测试：参数稳健性跑一个 2×2 网格；导出报告链接可下载；费用改动后能运行
+- [x] T040 [P] 更新 `docs/product-plan.md`：第二版已完成的内容、美股只有市盈率、网格上限等
 - [ ] T041 运行 code-review 技能审查第二版改动，重点检查宪章原则 I、II、IV；修复发现的问题
 - [ ] T042 按 quickstart.md 从头到尾验证一遍
