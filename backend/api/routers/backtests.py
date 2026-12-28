@@ -1,12 +1,16 @@
 from __future__ import annotations
 
-from datetime import date
+import re
+from dataclasses import asdict
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.analysis.report import ExportError, render_html, to_csv
 from backend.api.backtest_service import BacktestRequest, run_backtest
 from backend.api.deps import config, repository, run_store
 from backend.api.errors import ApiError
@@ -75,10 +79,76 @@ def list_runs(
 
 @router.get("/runs/{run_id}")
 def get_run(run_id: str, store: RunStore = Depends(run_store)):
+    return _run_out(_get(store, run_id))
+
+
+def _get(store: RunStore, run_id: str):
     record = store.get(run_id)
     if record is None:
         raise ApiError(404, "UNKNOWN_RUN", f"没有运行记录 {run_id}")
-    return _run_out(record)
+    return record
+
+
+def _record_dict(record) -> dict:
+    d = asdict(record)
+    d["created_at"] = record.created_at.isoformat(timespec="seconds")
+    for k in ("start", "end"):
+        d[k] = d[k].isoformat() if d[k] else None
+    return d
+
+
+def _stock_info(cfg: AppConfig, symbol: str | None) -> dict:
+    try:
+        s = cfg.universe.get(symbol)
+    except KeyError:
+        market = "CN" if symbol and symbol.endswith((".SH", ".SZ")) else "US"
+        return {"symbol": symbol, "name": symbol, "market": market}
+    return {"symbol": s.symbol, "name": s.name, "market": s.market}
+
+
+def _attachment(filename: str, fallback: str) -> dict:
+    safe = re.sub(r'[\\/:*?"<>|\s]+', "_", filename)
+    return {
+        "Content-Disposition": (
+            f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(safe)}"
+        )
+    }
+
+
+@router.get("/runs/{run_id}/report")
+def run_report(run_id: str, cfg: AppConfig = Depends(config), store: RunStore = Depends(run_store)):
+    record = _get(store, run_id)
+    try:
+        html = render_html(_record_dict(record), _stock_info(cfg, record.symbol), datetime.now())
+    except ExportError as e:
+        raise ApiError(400, "NOT_EXPORTABLE", str(e)) from e
+    name = f"回测报告_{record.symbol}_{record.strategy_name}_{record.run_id}.html"
+    return Response(
+        html,
+        media_type="text/html; charset=utf-8",
+        headers=_attachment(name, f"report_{record.run_id}.html"),
+    )
+
+
+@router.get("/runs/{run_id}/export")
+def run_export(
+    run_id: str,
+    table: str = Query(..., pattern="^(fills|equity|rows)$"),
+    cfg: AppConfig = Depends(config),
+    store: RunStore = Depends(run_store),
+):
+    record = _get(store, run_id)
+    market = _stock_info(cfg, record.symbol)["market"] if record.symbol else None
+    try:
+        text = to_csv(_record_dict(record), table, market)
+    except ExportError as e:
+        raise ApiError(400, "NOT_EXPORTABLE", str(e)) from e
+    name = f"{record.run_id}_{table}.csv"
+    return Response(
+        text.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers=_attachment(name, name),
+    )
 
 
 @router.post("/runs/{run_id}/rerun")

@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { api, type GridAxisInput, type ParamDef, type Run } from "@/api/client"
+import { ExportLinks } from "@/components/ExportLinks"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -259,6 +260,7 @@ export function RobustnessPanel({ run, defs }: { run: Run; defs: Record<string, 
             </p>
           )}
           <GridView data={result.data.result} />
+          <ExportLinks runId={result.data.run_id} report tables={["rows"]} />
         </>
       )}
     </div>

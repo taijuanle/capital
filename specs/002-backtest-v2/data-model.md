@@ -89,6 +89,6 @@
 
 由运行记录即时生成的文件，不保存：
 
-- `回测报告_{代码}_{策略名}_{运行编号}.html`：BACKTEST、REPLAY、ROBUSTNESS 记录可导出。
-- `{运行编号}_fills.csv`、`{运行编号}_equity.csv`：BACKTEST、REPLAY、COMPARE_ITEM。
-- `{运行编号}_rows.csv`：COMPARE、ROBUSTNESS 的结果表。
+- `回测报告_{代码}_{策略名}_{运行编号}.html`：BACKTEST、COMPARE_ITEM、REPLAY、ROBUSTNESS 记录可导出；COMPARE 只导出结果表。
+- `{运行编号}_fills.csv`、`{运行编号}_equity.csv`：BACKTEST、REPLAY、COMPARE_ITEM。成交明细只列这只股票所在市场会收的费用（A 股：佣金、印花税、过户费；美股：佣金、平台费、交收费），另有费用合计。
+- `{运行编号}_rows.csv`：COMPARE、REPLAY（三方对比）、ROBUSTNESS 的结果表。

@@ -61,14 +61,14 @@ description: "股票回测模拟器第二版的任务清单"
 
 ### Tests for User Story 2
 
-- [ ] T013 [P] [US2] 写 `tests/unit/test_report.py`：报告包含设置、费率、数据版本、全部指标、每笔成交、阻挡记录、诊断、说明和偏差提醒；不含 `<script`、`http://`、`https://` 外部引用；同一记录两次生成除导出时间外相同；文字经过转义
-- [ ] T014 [P] [US2] 写 `tests/contract/test_export_api.py`：report 返回 html 附件和文件名；fills、equity、rows 的 CSV 以 BOM 开头、列名中文、行数与记录一致；不支持的类型 400 `NOT_EXPORTABLE`
+- [x] T013 [P] [US2] 写 `tests/unit/test_report.py`：报告包含设置、费率、数据版本、全部指标、每笔成交、阻挡记录、诊断、说明和偏差提醒；不含 `<script`、`http://`、`https://` 外部引用；同一记录两次生成除导出时间外相同；文字经过转义
+- [x] T014 [P] [US2] 写 `tests/contract/test_export_api.py`：report 返回 html 附件和文件名；fills、equity、rows 的 CSV 以 BOM 开头、列名中文、行数与记录一致；不支持的类型 400 `NOT_EXPORTABLE`
 
 ### Implementation for User Story 2
 
-- [ ] T015 [US2] 实现 `backend/analysis/report.py`：`render_html(record)`（样式内联；资金曲线、价格与买卖点、仓位用 SVG）、`to_csv(record, table)`；ROBUSTNESS 记录渲染网格和检验，REPLAY 记录加交易日记和三方对比
-- [ ] T016 [US2] 在 `backend/api/routers/backtests.py` 加 `GET /runs/{id}/report` 和 `GET /runs/{id}/export`
-- [ ] T017 [US2] 前端：回测结果、重放结束页、对比结果、稳健性结果上加导出按钮
+- [x] T015 [US2] 实现 `backend/analysis/report.py`：`render_html(record)`（样式内联；资金曲线、价格与买卖点、仓位用 SVG）、`to_csv(record, table)`；ROBUSTNESS 记录渲染网格和检验，REPLAY 记录加交易日记和三方对比
+- [x] T016 [US2] 在 `backend/api/routers/backtests.py` 加 `GET /runs/{id}/report` 和 `GET /runs/{id}/export`
+- [x] T017 [US2] 前端：回测结果、重放结束页、对比结果、稳健性结果上加导出按钮
 
 **Checkpoint**: quickstart.md 第 2 节通过
 

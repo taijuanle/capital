@@ -1,6 +1,7 @@
 import { Link } from "react-router"
 
 import type { CompareResult, CompareRow } from "@/api/client"
+import { ExportLinks } from "@/components/ExportLinks"
 import { DataTable, type Column } from "@/components/trades/DataTable"
 import { pct, signedPct, toneOf } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -77,6 +78,7 @@ export function CompareTable({ data }: { data: CompareResult }) {
       <p className="border-l-2 border-blocked/60 pl-3 text-xs leading-relaxed text-muted-foreground">
         {data.bias_warning}
       </p>
+      <ExportLinks runId={data.parent_run_id} tables={["rows"]} />
     </div>
   )
 }

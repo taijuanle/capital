@@ -18,6 +18,7 @@ import {
 import { KChart } from "@/components/charts/KChart"
 import { CompareTable } from "@/components/compare/CompareTable"
 import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel"
+import { ExportLinks } from "@/components/ExportLinks"
 import { MetricCards } from "@/components/metrics/MetricCards"
 import { LossConfirmDialog } from "@/components/replay/LossConfirmDialog"
 import { OrderPanel } from "@/components/replay/OrderPanel"
@@ -290,12 +291,15 @@ function FinishView({ finish, state }: { finish: ReplayFinish; state: ReplayStat
       <Panel title="交易习惯诊断">
         <DiagnosticsPanel diagnostics={finish.diagnostics} />
       </Panel>
-      <p className="text-xs text-muted-foreground">
-        运行编号{" "}
-        <Link className="underline" to={`/backtest?run=${finish.run_id}`}>
-          {finish.run_id}
-        </Link>
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          运行编号{" "}
+          <Link className="underline" to={`/backtest?run=${finish.run_id}`}>
+            {finish.run_id}
+          </Link>
+        </p>
+        <ExportLinks runId={finish.run_id} report />
+      </div>
     </div>
   )
 }

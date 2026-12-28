@@ -3,6 +3,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router"
 
 import { api, type CompareResult, type CompareRow, type Stock } from "@/api/client"
+import { ExportLinks } from "@/components/ExportLinks"
 import { DataTable, type Column } from "@/components/trades/DataTable"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -193,6 +194,7 @@ function ResultTable({ data, byStock }: { data: CompareResult; byStock: boolean 
           ))}
         </ul>
       )}
+      <ExportLinks runId={data.parent_run_id} tables={["rows"]} />
     </section>
   )
 }

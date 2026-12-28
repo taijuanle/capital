@@ -7,6 +7,7 @@ import { EquityChart } from "@/components/charts/EquityChart"
 import { KChart } from "@/components/charts/KChart"
 import { RunComparisons } from "@/components/compare/RunComparisons"
 import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel"
+import { ExportLinks } from "@/components/ExportLinks"
 import { FundPlanPanel } from "@/components/metrics/FundPlanPanel"
 import { MetricCards } from "@/components/metrics/MetricCards"
 import { BlockedTable } from "@/components/trades/BlockedTable"
@@ -268,9 +269,12 @@ function Results({
         </Tabs>
       </section>
 
-      <p className="text-xs text-muted-foreground">
-        运行编号 {run.run_id}，引擎版本 {run.engine_version}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          运行编号 {run.run_id}，引擎版本 {run.engine_version}
+        </p>
+        <ExportLinks runId={run.run_id} report tables={["fills", "equity"]} />
+      </div>
     </div>
   )
 }

@@ -1,6 +1,5 @@
 """契约测试共用：用夹具写一个临时的 data/clean 和内存数据库，不依赖本机已下载的数据。"""
 
-import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -14,18 +13,7 @@ from backend.storage.db import Database
 from backend.storage.replays import ReplayStore
 from backend.storage.runs import RunStore
 from backend.storage.strategies import UserStrategyStore
-from tests.conftest import FIXTURES
-
-
-def _read(name: str, kind: str, date_cols: tuple[str, ...]) -> pd.DataFrame:
-    path = FIXTURES / f"{name}_{kind}.csv"
-    if not path.exists():
-        return pd.DataFrame()
-    df = pd.read_csv(path)
-    for col in date_cols:
-        if col in df:
-            df[col] = pd.to_datetime(df[col]).dt.date
-    return df
+from tests.conftest import read_table as _read
 
 
 @pytest.fixture
