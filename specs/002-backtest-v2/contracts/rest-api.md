@@ -1,0 +1,48 @@
+# REST API 第二版新增与改动
+
+沿用 [第一版 rest-api.md](../../001-backtest-v1/contracts/rest-api.md) 的约定：前缀 `/api`，错误返回 `{error: {code, message, ...}}`，金额为字符串，比例为小数。
+
+## 交易费用
+
+| 方法与路径 | 说明 |
+|---|---|
+| `GET /api/fees` | 各市场当前生效的默认费率和可改字段：`{CN: {rates: {...}, editable: [...], fixed: [...]}, US: {...}}`；`fixed` 为只显示的监管类费用 |
+
+`POST /api/backtests` 的 body 增加可选 `fees: {字段: 数值字符串}`。不允许的字段、负数、超出上限返回 400 `BAD_FEES`，`message` 写明哪个字段为什么不行。`POST /api/compare/exits`、`/api/compare/tiers`、`/api/robustness` 同样接受 `fees`。
+
+结果的 `summary.notes` 在使用了自定义费用时包含一条“本次使用了自定义费用：佣金率 0.0001（默认 0.00025）……”。
+
+## 参数稳健性
+
+| 方法与路径 | 说明 |
+|---|---|
+| `POST /api/robustness` | body：`{symbol, strategy_id, start?, end?, params?, initial_cash?, fees?, axes: [{param, from, to, step}]}`，1–2 个轴。返回 202 `{job_id, total}`。组合数超过 200 返回 400 `TOO_MANY_COMBINATIONS`（带 `count`、`limit`）；参数不是数值或不属于该策略返回 400 `BAD_AXIS` |
+| `GET /api/robustness/jobs/{job_id}` | `{status: RUNNING \| DONE \| FAILED, done, total, run_id?, message?}`；DONE 时 `run_id` 指向 ROBUSTNESS 运行记录 |
+
+`GET /api/runs/{run_id}` 对 ROBUSTNESS 记录返回 data-model.md“参数网格运行”的结构。同一时间只允许一个网格任务，已有任务在跑时返回 409 `BUSY`。
+
+## 报告与表格导出
+
+| 方法与路径 | 说明 |
+|---|---|
+| `GET /api/runs/{run_id}/report` | 返回 `text/html; charset=utf-8`，`Content-Disposition: attachment`，文件名见 data-model.md。不支持的记录类型返回 400 `NOT_EXPORTABLE` |
+| `GET /api/runs/{run_id}/export?table=fills\|equity\|rows` | 返回带 BOM 的 UTF-8 CSV；记录里没有这张表时返回 400 `NOT_EXPORTABLE` |
+
+## 数据
+
+`GET /api/stocks` 的每行增加：
+
+| 字段 | 说明 |
+|---|---|
+| has_valuation | 有没有估值数据（A 股来自 BaoStock，美股来自 SEC 财报） |
+| valuation_from | 第一个有市盈率的交易日 |
+| valuation_note | 没有估值数据的原因（台积电、伯克希尔 B） |
+| last_filing | 美股最近一次财报公告日 |
+
+`POST /api/data/update` 对有 `cik` 的美股在行情之后下载财报并重算估值；任务消息里写明“财报：最新公告 2026-11-03”或失败原因。
+
+## 策略
+
+`GET /api/compare/exit-variants` 的每项把 `markets` 换成 `needs_valuation: bool`；前端按所选股票的 `has_valuation` 决定是否显示。
+
+策略的市场适用范围检查改为：用到估值类条件的策略，所选股票没有估值数据时返回 400 `NO_VALUATION`，`message` 包含 `valuation_note`。
