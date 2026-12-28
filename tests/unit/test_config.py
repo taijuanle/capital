@@ -74,3 +74,43 @@ def test_fee_segment_without_base_rejected(config_copy: Path):
     _edit(config_copy / "fees.yaml", lambda d: d["CN"][0].pop("commission_min"))
     with pytest.raises(ConfigError, match="commission_min"):
         load_config(config_copy)
+
+
+def test_us_valuation_fields():
+    u = load_config(CONFIG_DIR).universe
+    assert u.get("AAPL").cik == "0000320193"
+    assert u.get("TSM").cik is None and "新台币" in u.get("TSM").valuation_note
+    assert u.get("BRK-B").valuation_note
+    assert sum(s.cik is not None for s in u.stocks) == 9
+    assert u.sources["US"].fundamentals == "sec"
+    assert u.sec_user_agent
+
+
+def test_cik_must_be_ten_digits(config_copy: Path):
+    def mutate(d):
+        next(s for s in d["stocks"] if s["symbol"] == "AAPL")["cik"] = "320193"
+
+    _edit(config_copy / "universe.yaml", mutate)
+    with pytest.raises(ConfigError, match="cik"):
+        load_config(config_copy)
+
+
+def test_cik_and_note_are_exclusive(config_copy: Path):
+    def mutate(d):
+        next(s for s in d["stocks"] if s["symbol"] == "AAPL")["valuation_note"] = "x"
+
+    _edit(config_copy / "universe.yaml", mutate)
+    with pytest.raises(ConfigError, match="AAPL"):
+        load_config(config_copy)
+
+
+def test_cik_only_for_us(config_copy: Path):
+    _edit(config_copy / "universe.yaml", lambda d: d["stocks"][0].update(cik="0000320193"))
+    with pytest.raises(ConfigError, match="600519.SH"):
+        load_config(config_copy)
+
+
+def test_sec_user_agent_required_when_cik_present(config_copy: Path):
+    _edit(config_copy / "universe.yaml", lambda d: d.pop("sec_user_agent"))
+    with pytest.raises(ConfigError, match="sec_user_agent"):
+        load_config(config_copy)

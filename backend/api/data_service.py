@@ -32,7 +32,7 @@ VERIFY_KIND = "bars"
 
 def verify_source(stock: StockConfig):
     if stock.market == "CN":
-        return AkshareSinaSource(is_index=lambda s: stock.board == "INDEX")
+        return AkshareSinaSource(is_index=lambda s: stock.is_index)
     return AkshareSinaUSSource()
 
 

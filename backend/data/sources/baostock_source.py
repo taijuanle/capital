@@ -14,7 +14,6 @@ from backend.data.sources.base import RawBundle, as_text
 
 STOCK_FIELDS = "date,code,open,high,low,close,preclose,volume,amount,tradestatus,isST,peTTM,pbMRQ"
 INDEX_FIELDS = "date,code,open,high,low,close,preclose,volume,amount"
-INDEX_SYMBOLS = {"000300.SH"}
 
 
 def to_bs_code(symbol: str) -> str:
@@ -47,9 +46,12 @@ def _collect(rs) -> pd.DataFrame:
 class BaostockSource:
     name = "baostock"
 
+    def __init__(self, is_index=lambda symbol: False):
+        self.is_index = is_index
+
     def fetch(self, symbol: str, start: date, end: date) -> RawBundle:
         code = to_bs_code(symbol)
-        is_index = symbol in INDEX_SYMBOLS
+        is_index = self.is_index(symbol)
         with session():
             bars = _collect(
                 bs.query_history_k_data_plus(

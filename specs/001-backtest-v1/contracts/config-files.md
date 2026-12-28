@@ -2,6 +2,8 @@
 
 配置在启动时读取，并用 pydantic 校验；校验失败时拒绝启动，并说明是哪一行出错。每次运行都把用到的配置写入运行记录的 `config_snapshot`。
 
+第二版在 `universe.yaml` 增加了美股的 `cik`、`valuation_note`、财报来源和 `sec_user_agent`，见 [第二版 config-files.md](../../002-backtest-v2/contracts/config-files.md)。
+
 ## `config/universe.yaml`
 
 ```yaml

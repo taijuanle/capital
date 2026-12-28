@@ -25,6 +25,13 @@ from backend.data.sources.yfinance_source import YfinanceSource
 SOURCES = {"baostock": BaostockSource, "yfinance": YfinanceSource}
 
 
+def primary_source(stock: StockConfig, cfg: AppConfig):
+    name = cfg.universe.sources[stock.market].primary
+    if name == "baostock":
+        return BaostockSource(is_index=lambda s: stock.is_index)
+    return SOURCES[name]()
+
+
 def last_complete_day(market: str, now: datetime) -> date:
     """已收盘且数据源已更新的最后一个自然日（北京时间）。"""
     if market == "CN":
@@ -84,7 +91,7 @@ def update_symbol(
 ) -> dict:
     """下载最后一天之后的新数据；给了交易日历时，也补下载中间缺少的交易日。"""
     source_name = cfg.universe.sources[stock.market].primary
-    source = source or SOURCES[source_name]()
+    source = source or primary_source(stock, cfg)
     end = last_complete_day(stock.market, now)
     ranges: list[tuple[date, date]] = []
     have: set[str] = set()

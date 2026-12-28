@@ -15,18 +15,20 @@ stocks:
   - {symbol: 688256.SH, name: 寒武纪, market: CN, board: STAR, list_date: 2020-07-20}
   - {symbol: 002594.SZ, name: 比亚迪, market: CN, board: MAIN, list_date: 2011-06-30}
   - {symbol: 600941.SH, name: 中国移动, market: CN, board: MAIN, list_date: 2022-01-05}
-  # 美股 11 只
-  - {symbol: AAPL, name: 苹果, market: US, board: US}
-  - {symbol: GOOGL, name: 谷歌, market: US, board: US}
-  - {symbol: MSFT, name: 微软, market: US, board: US}
-  - {symbol: NVDA, name: 英伟达, market: US, board: US}
-  - {symbol: AMZN, name: 亚马逊, market: US, board: US}
-  - {symbol: META, name: Meta, market: US, board: US}
-  - {symbol: TSLA, name: 特斯拉, market: US, board: US}
-  - {symbol: AVGO, name: 博通, market: US, board: US}
-  - {symbol: TSM, name: 台积电, market: US, board: US}
-  - {symbol: BRK-B, name: 伯克希尔B, market: US, board: US}
-  - {symbol: LLY, name: 礼来, market: US, board: US}
+  # 美股 11 只。cik 是 SEC 公司编号，有它才下载财报计算市盈率；没有估值的写 valuation_note 说明原因
+  - {symbol: AAPL, name: 苹果, market: US, board: US, cik: "0000320193"}
+  - {symbol: GOOGL, name: 谷歌, market: US, board: US, cik: "0001652044"}
+  - {symbol: MSFT, name: 微软, market: US, board: US, cik: "0000789019"}
+  - {symbol: NVDA, name: 英伟达, market: US, board: US, cik: "0001045810"}
+  - {symbol: AMZN, name: 亚马逊, market: US, board: US, cik: "0001018724"}
+  - {symbol: META, name: Meta, market: US, board: US, cik: "0001326801"}
+  - {symbol: TSLA, name: 特斯拉, market: US, board: US, cik: "0001318605"}
+  - {symbol: AVGO, name: 博通, market: US, board: US, cik: "0001730168"}
+  - {symbol: TSM, name: 台积电, market: US, board: US,
+     valuation_note: "只按年报以新台币申报，并以存托凭证交易（1 份 = 5 股），算不出可比的每日市盈率"}
+  - {symbol: BRK-B, name: 伯克希尔B, market: US, board: US,
+     valuation_note: "净利润含持有股票的未实现涨跌，市盈率随股市大起大落，没有参考意义"}
+  - {symbol: LLY, name: 礼来, market: US, board: US, cik: "0000059478"}
 
 benchmarks:
   - {symbol: 000300.SH, name: 沪深300, market: CN, board: INDEX}
@@ -38,6 +40,9 @@ market_benchmark: {CN: 000300.SH, US: SPY}
 
 sources:
   CN: {primary: baostock, verify: akshare_sina}
-  US: {primary: yfinance, verify: akshare_sina_us}
+  US: {primary: yfinance, verify: akshare_sina_us, fundamentals: sec}
 
 history_start: 2001-01-01
+
+# 下载 SEC 财报时发送的访问标识，SEC 要求包含联系邮箱
+sec_user_agent: "capital-backtest local research 547218546@qq.com"

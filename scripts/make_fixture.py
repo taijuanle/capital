@@ -7,14 +7,15 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from backend.data.sources.baostock_source import BaostockSource
-from backend.data.sources.yfinance_source import YfinanceSource
+from backend.config import get_config
+from backend.data.update import primary_source
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 
 
 def main(symbol: str, start: str, end: str, name: str) -> None:
-    source = BaostockSource() if "." in symbol else YfinanceSource()
+    cfg = get_config()
+    source = primary_source(cfg.universe.get(symbol), cfg)
     bundle = source.fetch(symbol, date.fromisoformat(start), date.fromisoformat(end))
     for kind, df in bundle.tables.items():
         path = FIXTURES / f"{name}_{kind}.csv"

@@ -20,10 +20,10 @@ description: "股票回测模拟器第二版的任务清单"
 
 ## Phase 1: Setup（准备）
 
-- [ ] T001 先在 `tests/unit/test_config.py` 加用例：美股 `cik` 必须是 10 位数字、`cik` 与 `valuation_note` 不能同时出现、`sec_user_agent` 必填；再在 `backend/config.py` 加 `StockConfig.cik`、`StockConfig.valuation_note`、`UniverseConfig.sec_user_agent`、`SourceConfig.fundamentals`
-- [ ] T002 按 contracts/config-files.md 更新 `config/universe.yaml`：9 只美股写 `cik`，台积电、伯克希尔 B 写 `valuation_note`；加 `sec_user_agent`、`fundamentals: sec`；同步 `specs/001-backtest-v1/contracts/config-files.md` 的引用说明
-- [ ] T003 先写 `tests/unit/test_baostock_index.py`（指数由调用方判断，`000300.SH` 走指数字段，个股走个股字段），再把 `backend/data/sources/baostock_source.py` 的 `INDEX_SYMBOLS` 改为构造参数 `is_index`，`backend/data/update.py` 按 `board: INDEX` 传入（FR-023）
-- [ ] T004 先写 `tests/unit/test_fee_overrides.py`（覆盖值作用于所有分段、不允许的字段报错、负数和上限报错、空覆盖等于默认），再实现 `backend/config.py` 的 `FeeTable.with_overrides(market, overrides)` 和 `EDITABLE_FEES`、`FIXED_FEES`、上限常量
+- [x] T001 先在 `tests/unit/test_config.py` 加用例：美股 `cik` 必须是 10 位数字、`cik` 与 `valuation_note` 不能同时出现、`sec_user_agent` 必填；再在 `backend/config.py` 加 `StockConfig.cik`、`StockConfig.valuation_note`、`UniverseConfig.sec_user_agent`、`SourceConfig.fundamentals`
+- [x] T002 按 contracts/config-files.md 更新 `config/universe.yaml`：9 只美股写 `cik`，台积电、伯克希尔 B 写 `valuation_note`；加 `sec_user_agent`、`fundamentals: sec`；同步 `specs/001-backtest-v1/contracts/config-files.md` 的引用说明
+- [x] T003 先写 `tests/unit/test_baostock_index.py`（指数由调用方判断，`000300.SH` 走指数字段，个股走个股字段），再把 `backend/data/sources/baostock_source.py` 的 `INDEX_SYMBOLS` 改为构造参数 `is_index`，`backend/data/update.py` 按 `board: INDEX` 传入（FR-023）
+- [x] T004 先写 `tests/unit/test_fee_overrides.py`（覆盖值作用于所有分段、不允许的字段报错、负数和上限报错、空覆盖等于默认），再实现 `backend/config.py` 的 `FeeTable.with_overrides(market, overrides)` 和 `EDITABLE_FEES`、`FIXED_FEES`、上限常量
 
 **Checkpoint**: 全部测试通过；数据页更新沪深 300 正常
 
