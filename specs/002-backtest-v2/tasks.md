@@ -37,17 +37,17 @@ description: "股票回测模拟器第二版的任务清单"
 
 ### Tests for User Story 1
 
-- [ ] T005 [P] [US1] 写 `tests/unit/test_robustness.py`：轴展开（整数参数取整去重、当前值并入、超过 200 报错）、汇总占比和四分位、相邻格（二维上下左右、一维左右）、前后两段排名、逐年表现（首尾不满一年标天数、全年空仓收益 0）
-- [ ] T006 [P] [US1] 写 `tests/integration/test_robustness.py`：五粮液 / 我的方法的 2×2 小网格，当前参数那一格的总收益、相对买入持有与单独回测完全一致（SC-002）；前后两段的回测区间不重叠且合起来覆盖全区间；结果存为 ROBUSTNESS 记录，重新读取一致
-- [ ] T007 [P] [US1] 写 `tests/contract/test_robustness_api.py`：提交返回 202 和 job_id；轮询到 DONE 后 run_id 可读；组合超限 400 `TOO_MANY_COMBINATIONS`；未知参数 400 `BAD_AXIS`；已有任务时 409 `BUSY`
+- [x] T005 [P] [US1] 写 `tests/unit/test_robustness.py`：轴展开（整数参数取整去重、当前值并入、超过 200 报错）、汇总占比和四分位、相邻格（二维上下左右、一维左右）、前后两段排名、逐年表现（首尾不满一年标天数、全年空仓收益 0）
+- [x] T006 [P] [US1] 写 `tests/integration/test_robustness.py`：五粮液 / 我的方法的 2×2 小网格，当前参数那一格的总收益、相对买入持有与单独回测完全一致（SC-002）；前后两段的回测区间不重叠且合起来覆盖全区间；结果存为 ROBUSTNESS 记录，重新读取一致
+- [x] T007 [P] [US1] 写 `tests/contract/test_robustness_api.py`：提交返回 202 和 job_id；轮询到 DONE 后 run_id 可读；组合超限 400 `TOO_MANY_COMBINATIONS`；未知参数 400 `BAD_AXIS`；已有任务时 409 `BUSY`
 
 ### Implementation for User Story 1
 
-- [ ] T008 [US1] 实现 `backend/analysis/robustness.py`：`expand_axes`、`summarize`、`neighbors`、`halves_rank`、`yearly`（只用结果数据，不依赖引擎）
-- [ ] T009 [US1] 实现 `backend/api/robustness_service.py`：后台线程逐组合运行全区间、前半段、后半段三次引擎（只算网格需要的指标），记录进度，完成后存 ROBUSTNESS 运行记录；同一时间只跑一个
-- [ ] T010 [US1] 实现 `backend/api/routers/robustness.py` 并在 `main.py` 注册（contracts/rest-api.md“参数稳健性”）
+- [x] T008 [US1] 实现 `backend/analysis/robustness.py`：`expand_axes`、`summarize`、`neighbors`、`halves_rank`、`yearly`（只用结果数据，不依赖引擎）
+- [x] T009 [US1] 实现 `backend/api/robustness_service.py`：后台线程逐组合运行全区间、前半段、后半段三次引擎（只算网格需要的指标），记录进度，完成后存 ROBUSTNESS 运行记录；同一时间只跑一个
+- [x] T010 [US1] 实现 `backend/api/routers/robustness.py` 并在 `main.py` 注册（contracts/rest-api.md“参数稳健性”）
 - [ ] T011 [US1] 前端：`frontend/src/api/client.ts` 加类型和接口；`frontend/src/components/robustness/` 下实现参数轴选择、进度、网格表（按相对买入持有着色、当前格高亮）、汇总、前后两段、逐年表；在 `RunComparisons.tsx` 加“参数稳健性”标签页
-- [ ] T012 [US1] 测量 100 个组合的耗时（SC-001），写进 research.md R7；超过 60 秒时先优化再继续
+- [x] T012 [US1] 测量 100 个组合的耗时（SC-001），写进 research.md R7；超过 60 秒时先优化再继续
 
 **Checkpoint**: quickstart.md 第 1 节通过
 

@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import numpy as np
-import pandas as pd
 import talib
 
 NAN = float("nan")
@@ -201,8 +200,11 @@ def _lowest(inp, n, field, offset):
 )
 def _drawdown_from_high(inp, years):
     c = inp.history.close_adj
+    w = _years_to_days(years)
+    peak = talib.MAX(c, w) if len(c) >= w else np.empty_like(c)
     # 上市不满 N 年时用已有的全部历史
-    peak = pd.Series(c).rolling(_years_to_days(years), min_periods=1).max().to_numpy()
+    head = min(w - 1, len(c))
+    peak[:head] = np.maximum.accumulate(c[:head])
     return 1 - c / peak
 
 
