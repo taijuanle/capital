@@ -411,6 +411,87 @@ export interface RunListItem {
   max_drawdown: number | null
 }
 
+export interface GridAxisInput {
+  param: string
+  from: number
+  to: number
+  step: number
+}
+
+export interface GridJob {
+  job_id: string
+  status: "RUNNING" | "DONE" | "FAILED"
+  done: number
+  total: number
+  run_id?: string
+  message?: string
+}
+
+export interface GridHalf {
+  total_return: number | null
+  vs_buy_hold: number | null
+  fills: number
+}
+
+export interface GridRow {
+  params: Record<string, number>
+  is_current: boolean
+  total_return: number | null
+  vs_buy_hold: number | null
+  max_drawdown: number | null
+  round_trips: number
+  no_money: number
+  fills: number
+  first_half?: GridHalf
+  second_half?: GridHalf
+}
+
+export interface GridBrief {
+  params: Record<string, number>
+  total_return: number | null
+  vs_buy_hold: number | null
+}
+
+export interface GridResult {
+  axes: { param: string; label: string; type: ParamDef["type"]; values: number[] }[]
+  current: Record<string, number>
+  rows: GridRow[]
+  skipped: { params: Record<string, number>; reason: string }[]
+  summary: {
+    count: number
+    beat_count: number
+    beat_ratio: number | null
+    vs_buy_hold_median: number | null
+    vs_buy_hold_q1: number | null
+    vs_buy_hold_q3: number | null
+    best: GridBrief | null
+  }
+  neighbors: (GridBrief & { where: string })[]
+  halves: {
+    split_date?: string
+    first_best: Record<string, number> | null
+    first_best_first?: GridHalf
+    first_best_second?: GridHalf
+    second_rank?: number
+    second_count?: number
+    note?: string
+  }
+  yearly: {
+    rows: {
+      year: number
+      days: number
+      partial: boolean
+      strategy_return: number
+      buy_hold_return: number | null
+      diff: number | null
+    }[]
+    beat_years: number
+    years: number
+  }
+  bias_warning: string
+  pool_warning: string
+}
+
 export interface JournalRow {
   date: string | null
   t: number
@@ -552,6 +633,11 @@ export const api = {
     start?: string
     end?: string
   }) => post<CompareResult>("/compare/stocks", body),
+  startGrid: (body: BacktestRequest & { axes: GridAxisInput[] }) =>
+    post<{ job_id: string; total: number }>("/robustness", body),
+  gridJob: (id: string) => get<GridJob>(`/robustness/jobs/${id}`),
+  gridRun: (id: string) =>
+    get<Omit<Run, "result"> & { result: GridResult }>(`/runs/${encodeURIComponent(id)}`),
   replays: () => get<ReplaySummary[]>("/replays"),
   createReplay: (body: ReplayCreate) => post<ReplayState>("/replays", body),
   replay: (id: string) => get<ReplayState>(`/replays/${id}`),

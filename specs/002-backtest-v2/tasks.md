@@ -46,7 +46,7 @@ description: "股票回测模拟器第二版的任务清单"
 - [x] T008 [US1] 实现 `backend/analysis/robustness.py`：`expand_axes`、`summarize`、`neighbors`、`halves_rank`、`yearly`（只用结果数据，不依赖引擎）
 - [x] T009 [US1] 实现 `backend/api/robustness_service.py`：后台线程逐组合运行全区间、前半段、后半段三次引擎（只算网格需要的指标），记录进度，完成后存 ROBUSTNESS 运行记录；同一时间只跑一个
 - [x] T010 [US1] 实现 `backend/api/routers/robustness.py` 并在 `main.py` 注册（contracts/rest-api.md“参数稳健性”）
-- [ ] T011 [US1] 前端：`frontend/src/api/client.ts` 加类型和接口；`frontend/src/components/robustness/` 下实现参数轴选择、进度、网格表（按相对买入持有着色、当前格高亮）、汇总、前后两段、逐年表；在 `RunComparisons.tsx` 加“参数稳健性”标签页
+- [x] T011 [US1] 前端：`frontend/src/api/client.ts` 加类型和接口；`frontend/src/components/robustness/` 下实现参数轴选择、进度、网格表（按相对买入持有着色、当前格高亮）、汇总、前后两段、逐年表；在 `RunComparisons.tsx` 加“参数稳健性”标签页
 - [x] T012 [US1] 测量 100 个组合的耗时（SC-001），写进 research.md R7；超过 60 秒时先优化再继续
 
 **Checkpoint**: quickstart.md 第 1 节通过

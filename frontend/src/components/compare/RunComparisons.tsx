@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 
-import { api, type CompareRequest, type CompareResult, type Run } from "@/api/client"
+import { api, type CompareRequest, type CompareResult, type ParamDef, type Run } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { RobustnessPanel } from "@/components/robustness/RobustnessPanel"
 
 import { CompareTable } from "./CompareTable"
 
@@ -52,15 +53,17 @@ function Section({
   )
 }
 
-/** 回测结果下方的两种对比：同样的买入换卖出规则；同一个策略换资金档数 */
+/** 回测结果下方的对比：同样的买入换卖出规则；同一个策略换资金档数；参数网格 */
 export function RunComparisons({
   run,
   market,
   hasFundPlan,
+  paramDefs,
 }: {
   run: Run
   market: "CN" | "US" | undefined
   hasFundPlan: boolean
+  paramDefs: Record<string, ParamDef> | undefined
 }) {
   const variants = useQuery({ queryKey: ["exit-variants"], queryFn: api.exitVariants })
   const usable = (variants.data ?? []).filter((v) => v.markets === "ALL" || v.markets === market)
@@ -87,6 +90,7 @@ export function RunComparisons({
       <TabsList>
         <TabsTrigger value="exits">卖出规则对比</TabsTrigger>
         <TabsTrigger value="tiers">资金分档对比</TabsTrigger>
+        <TabsTrigger value="grid">参数稳健性</TabsTrigger>
       </TabsList>
       <TabsContent value="exits">
         <Section
@@ -128,6 +132,13 @@ export function RunComparisons({
           <p className="pt-3 text-sm text-muted-foreground">
             这个策略不是按资金计划分档买入的，不能做分档对比；可以换成“我的方法（组合）”或“低位分批建仓”再试。
           </p>
+        )}
+      </TabsContent>
+      <TabsContent value="grid">
+        {paramDefs ? (
+          <RobustnessPanel run={run} defs={paramDefs} />
+        ) : (
+          <p className="pt-3 text-sm text-muted-foreground">读取策略参数中…</p>
         )}
       </TabsContent>
     </Tabs>

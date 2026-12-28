@@ -48,7 +48,12 @@ class Axis:
     values: list
 
     def to_dict(self) -> dict:
-        return {"param": self.param, "label": self.label, "values": list(self.values)}
+        return {
+            "param": self.param,
+            "label": self.label,
+            "type": self.type,
+            "values": list(self.values),
+        }
 
 
 def _dec(x) -> Decimal:

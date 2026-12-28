@@ -159,7 +159,15 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-function Results({ run, stock }: { run: Run; stock?: Stock }) {
+function Results({
+  run,
+  stock,
+  paramDefs,
+}: {
+  run: Run
+  stock?: Stock
+  paramDefs?: Record<string, ParamDef>
+}) {
   const r = run.result
   const bars = useQuery({
     queryKey: ["bars", run.symbol, r.summary.start_effective, r.summary.end],
@@ -234,6 +242,7 @@ function Results({ run, stock }: { run: Run; stock?: Stock }) {
             run={run}
             market={stock?.market}
             hasFundPlan={!!r.fund_plan}
+            paramDefs={paramDefs}
           />
         </section>
       )}
@@ -549,7 +558,11 @@ export function BacktestPage() {
 
       <main className="min-w-0">
         {shown ? (
-          <Results run={shown} stock={shownStock} />
+          <Results
+            run={shown}
+            stock={shownStock}
+            paramDefs={(strategies.data ?? []).find((s) => s.id === shown.strategy_id)?.params}
+          />
         ) : run.isLoading ? (
           <p className="text-sm text-muted-foreground">正在打开运行记录…</p>
         ) : run.isError ? (
