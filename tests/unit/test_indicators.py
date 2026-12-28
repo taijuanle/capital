@@ -258,6 +258,14 @@ def test_rsrs_flat_lows_only_blank_their_windows():
     assert got[90] == pytest.approx(_rsrs_by_polyfit(high, low, 5, 20, 90), rel=1e-9)
 
 
+def test_rsrs_later_flat_lows_do_not_change_earlier_values():
+    close, high, low = _walk(300, seed=11)
+    low[250:262] = low[249]
+    full = _calc("rsrs", _data(close, high, low), {"n": 18, "m": 60})
+    head = _calc("rsrs", _data(close[:200], high[:200], low[:200]), {"n": 18, "m": 60})
+    assert np.array_equal(full[:200], head, equal_nan=True)
+
+
 def test_every_indicator_has_a_value_test():
     tested = {
         "close",

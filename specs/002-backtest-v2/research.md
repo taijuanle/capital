@@ -65,6 +65,7 @@
   - 起始日之后没有中断的交易日。
   - 特斯拉、礼来早年只申报 `EarningsPerShareBasicAndDiluted`，没有 R2 第 8 条的备用口径时起始日会晚好几年。
 - **Rationale**: Yahoo 只给当前值，不能核对历史；历史值由测试中的手算样例核对（SC-004）。
+- **原始文件**: SEC 的 companyfacts 按下载到的字节原样保存。yfinance 不提供 `Ticker.info` 的原始响应，只能拿到它解析后的字典，所以 Yahoo 核对值保存的是这个字典的 JSON（无法转成 JSON 的值写成文本）；它只用于核对，不进入回测。
 
 ## R6. 新策略的公式和来源
 
@@ -76,7 +77,7 @@
   - 停牌日的最高价、最低价都等于停牌前收盘价，会把回归拉偏（茅台最长一次停牌 36 个交易日，五粮液 60 个），所以只用正常交易日计算，停牌日无值。
   - **实测**: 每天重算整段历史，逐窗口回归要 13 毫秒一次，24 年回测要一分多钟；改用 TA-Lib 的滑动窗口 `CORREL`、`STDDEV`、`SMA` 后 0.16 毫秒，与 `numpy.polyfit` 逐日回归在茅台、五粮液全部历史上最大相差 3e-11。
 - **布林带**: John Bollinger《Bollinger on Bollinger Bands》（2001）。中轨为 N 日均线，上下轨为中轨 ± K 倍 N 日总体标准差（TA-Lib `BBANDS` 的口径）。收盘价跌破下轨买入，回到中轨以上卖出。
-- **MACD**: Gerald Appel（1979）。快线 DIF = 12 日指数均线 − 26 日指数均线，慢线 DEA = DIF 的 9 日指数均线，柱 = DIF − DEA。DIF 上穿 DEA 买入，下穿卖出。用 TA-Lib `MACD`。
+- **MACD**: Gerald Appel（1979）。快线 DIF = 12 日指数均线 − 26 日指数均线，慢线 DEA = DIF 的 9 日指数均线，柱 = DIF − DEA。DIF 上穿 DEA 买入；DIF 在 DEA 下方时卖出，下穿当天卖出被挡住时第二天继续卖。用 TA-Lib `MACD`。
 - **核对**: MACD、布林带用 TA-Lib 计算，测试里用 pandas 按公式独立计算一遍比较；RSRS 用 `numpy.polyfit` 在抽样日期上逐日回归，与滚动计算的结果比较。
 
 ## R7. 参数网格的耗时

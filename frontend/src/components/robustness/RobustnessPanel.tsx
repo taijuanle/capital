@@ -55,12 +55,19 @@ function defaultAxis(param: string, def: ParamDef, current: number): AxisDraft {
   }
 }
 
-function count(a: AxisDraft) {
+/** 与后端展开网格的方式一致：整数参数步长不足 1 按 1，取整后去重，并加上现在的值 */
+function count(a: AxisDraft, def: ParamDef, current: number) {
   const from = Number(a.from)
   const to = Number(a.to)
-  const step = Number(a.step)
+  let step = Number(a.step)
   if (!(step > 0) || !(to >= from)) return 0
-  return Math.floor((to - from) / step + 1e-9) + 1
+  if (def.type === "int" && step < 1) step = 1
+  const n = Math.floor((to - from) / step + 1e-9) + 1
+  if (n > MAX_COMBOS * 10) return n
+  const key = (v: number) => (def.type === "int" ? String(Math.round(v)) : tidy(v))
+  const values = new Set(Array.from({ length: n }, (_, i) => key(from + step * i)))
+  values.add(key(current * scale(def)))
+  return values.size
 }
 
 function toInput(a: AxisDraft, def: ParamDef): GridAxisInput {
@@ -126,7 +133,8 @@ export function RobustnessPanel({ run, defs }: { run: Run; defs: Record<string, 
     return <p className="pt-3 text-sm text-muted-foreground">这个策略没有可以调的数值参数。</p>
   }
 
-  const total = axes.reduce((n, a) => n * count(a), 1)
+  const countOf = (a: AxisDraft) => count(a, defs[a.param], currentOf(a.param))
+  const total = axes.reduce((n, a) => n * countOf(a), 1)
   const running = start.isPending || job.data?.status === "RUNNING"
 
   function update(i: number, patch: Partial<AxisDraft>) {
@@ -192,7 +200,7 @@ export function RobustnessPanel({ run, defs }: { run: Run; defs: Record<string, 
               ))}
               <span className="pb-2 text-xs text-muted-foreground">
                 现在 {tidy(currentOf(a.param) * scale(def))}
-                {unit}，{count(a)} 个取值
+                {unit}，{countOf(a)} 个取值
               </span>
             </div>
           )
@@ -216,7 +224,7 @@ export function RobustnessPanel({ run, defs }: { run: Run; defs: Record<string, 
         <span className="text-sm text-muted-foreground">
           约 {total} 个组合
           {total > MAX_COMBOS && `，超过上限 ${MAX_COMBOS} 个，请加大步长或缩小范围`}
-          {total > 0 && total <= MAX_COMBOS && "（现在的参数不在网格上时会自动加进去）"}
+          {total > 0 && total <= MAX_COMBOS && "（含现在的参数；不合法的组合会跳过）"}
         </span>
       </div>
       {job.data?.status === "RUNNING" && (

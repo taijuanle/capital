@@ -5,7 +5,7 @@ market_scope: ALL
 version: 1
 
 params:
-  fast: {label: 短均线天数, type: int, default: 20, min: 2, max: 250}
+  fast: {label: 短均线天数, type: int, default: 20, min: 2, max: 250, less_than: slow}
   slow: {label: 长均线天数, type: int, default: 60, min: 5, max: 500}
 
 entry:

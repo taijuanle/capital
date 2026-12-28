@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body
 
 from backend.api import strategy_source
 from backend.api.errors import ApiError
-from backend.strategies.definition import StrategyError, resolve
+from backend.strategies.definition import StrategyError, resolve, valuation_needs
 from backend.strategies.indicators import REGISTRY
 from backend.strategies.validation import NeedsConfirm, prepare_user
 
@@ -25,6 +25,7 @@ def _summary(raw: dict) -> dict:
         "version": d.version,
         "params": {k: v.model_dump() for k, v in d.params.items()},
         "summary": d.guide.rule,
+        "needs_valuation": valuation_needs(d),
     }
 
 

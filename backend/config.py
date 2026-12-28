@@ -187,9 +187,14 @@ def fee_text(value: Decimal) -> str:
     return format(value.normalize(), "f")
 
 
+def is_fee_rate(field: str) -> bool:
+    """按成交金额比例收的费用（显示成百分数）。"""
+    return field.endswith("_rate") or field in ("slippage", "stamp_tax_sell")
+
+
 def fee_display(market: str, field: str, value: Decimal) -> str:
     """给人看的费用：按比例收的写成百分数，其余带币种。"""
-    if field.endswith("_rate") or field in ("slippage", "stamp_tax_sell"):
+    if is_fee_rate(field):
         return f"{fee_text(value * 100)}%"
     return f"{fee_text(value)} {'元' if market == 'CN' else '美元'}"
 

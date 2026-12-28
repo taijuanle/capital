@@ -298,7 +298,7 @@ function FinishView({ finish, state }: { finish: ReplayFinish; state: ReplayStat
             {finish.run_id}
           </Link>
         </p>
-        <ExportLinks runId={finish.run_id} report />
+        <ExportLinks runId={finish.run_id} report tables={["fills", "equity", "rows"]} />
       </div>
     </div>
   )

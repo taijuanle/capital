@@ -109,6 +109,21 @@ class SymbolData:
             return None
         return max(v["eps_filed"].dropna())
 
+    def valuation_on(self, day: date) -> dict | None:
+        """day 当天（不是交易日时取之前最近的交易日）的估值记录，美股含所用财报；查看用。"""
+        v = self._valuation_full
+        if v.empty:
+            return None
+        pos = bisect.bisect_right(list(v["date"]), day) - 1
+        if pos < 0:
+            return None
+        row = v.iloc[pos]
+        out = {}
+        for k in ("date", "pe_ttm", "pb_mrq", "eps_ttm", "eps_period_end", "eps_filed"):
+            x = row.get(k)
+            out[k] = None if x is None or pd.isna(x) else x
+        return out
+
     @property
     def dates(self) -> list[date]:
         return list(self._dates)

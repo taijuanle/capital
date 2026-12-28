@@ -29,6 +29,7 @@ class ParamDef(_M):
     min: float | None = None
     max: float | None = None
     choices: list[str] | None = None
+    less_than: str | None = None  # 必须小于另一个参数，例如短均线天数小于长均线天数
 
 
 class IndicatorRef(_M):
@@ -192,6 +193,17 @@ def _param_values(raw: dict, overrides: dict | None) -> dict[str, Any]:
     unknown = set(overrides or {}) - set(params)
     if unknown:
         raise StrategyError(f"策略没有参数 {'、'.join(sorted(unknown))}")
+    for name, p in params.items():
+        other = p.get("less_than")
+        if other is None:
+            continue
+        if other not in params:
+            raise StrategyError(f"参数“{p.get('label', name)}”引用了不存在的参数 {other}")
+        if values[name] >= values[other]:
+            label, other_label = p.get("label", name), params[other].get("label", other)
+            raise StrategyError(
+                f"{label}要小于{other_label}：现在是 {values[name]} 和 {values[other]}"
+            )
     return values
 
 

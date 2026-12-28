@@ -235,12 +235,10 @@ def _rsrs(inp, n, m):
     z = np.full(len(beta), NAN)
     b = beta[n - 1 :]
     if len(b) >= m:
-        if np.isnan(b).any():
-            # 区间内某段 n 天最低价完全不变时斜率无值；逐窗口计算，只让含它的窗口无值
-            s = pd.Series(b).rolling(m)
-            mean, std = s.mean().to_numpy(), s.std(ddof=0).to_numpy()
-        else:
-            mean, std = talib.SMA(b, m), talib.STDDEV(b, m, 1)
+        # 某段 n 天最低价完全不变时斜率无值，只让含它的窗口无值；
+        # 不按整段有无空值换算法，否则后面出现空值会改动前面已算出的值
+        s = pd.Series(b).rolling(m)
+        mean, std = s.mean().to_numpy(), s.std(ddof=0).to_numpy()
         with np.errstate(divide="ignore", invalid="ignore"):
             z[n - 1 :] = np.where(std > 0, (b - mean) / std, NAN)
     out = np.full(len(ok), NAN)

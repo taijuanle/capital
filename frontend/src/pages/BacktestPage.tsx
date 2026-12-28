@@ -484,6 +484,12 @@ export function BacktestPage() {
           {strategy && (
             <p className="text-xs leading-relaxed text-muted-foreground">{strategy.summary}</p>
           )}
+          {strategy && stock && strategy.needs_valuation.length > 0 && !stock.has_valuation && (
+            <p className="text-xs leading-relaxed text-destructive">
+              这个策略要用市盈率，{stock.name}没有：
+              {stock.valuation_note ?? "本地还没有估值数据，请先到数据页更新"}
+            </p>
+          )}
           {detail.data?.guide.market_fit && (
             <p className="text-xs leading-relaxed text-muted-foreground">
               {detail.data.guide.market_fit}

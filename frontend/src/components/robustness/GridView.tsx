@@ -8,11 +8,11 @@ import { cn } from "@/lib/utils"
 type Axis = GridResult["axes"][number]
 type CellKey = "vs_buy_hold" | "total_return" | "max_drawdown" | "round_trips"
 
-const CELL_KEYS: [CellKey, string][] = [
-  ["vs_buy_hold", "比买入持有"],
-  ["total_return", "总收益"],
-  ["max_drawdown", "最大回撤"],
-  ["round_trips", "交易轮数"],
+const CELL_KEYS: [CellKey, string, string][] = [
+  ["vs_buy_hold", "比买入持有", "这组参数的总收益减去一直拿着不动的总收益，正数就是跑赢"],
+  ["total_return", "总收益", "从开始到结束一共赚了多少"],
+  ["max_drawdown", "最大回撤", "从最高点最多亏回去多少，这通常是实际拿不住的原因"],
+  ["round_trips", "交易轮数", "一共完成多少轮建仓到清仓；太少说明这一格的结论不可靠"],
 ]
 
 function axisValue(axis: Pick<Axis, "type">, v: number) {
@@ -140,14 +140,25 @@ export function GridView({ data }: { data: GridResult }) {
   const y = data.yearly
   return (
     <div className="flex flex-col gap-5">
+      {(data.notes ?? []).length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-sm text-muted-foreground">
+          {data.notes?.map((n) => <li key={n}>{n}</li>)}
+        </ul>
+      )}
       <section className="flex flex-col gap-1.5">
-        <p className="text-lg">
-          {s.count} 组参数里，有 {s.beat_count} 组跑赢一直拿着不动（{pct(s.beat_ratio, 0)}）。
-        </p>
-        <p className="text-sm text-muted-foreground">
-          比买入持有的中位数 {signedPct(s.vs_buy_hold_median)}，一半的组合落在{" "}
-          {signedPct(s.vs_buy_hold_q1)} 到 {signedPct(s.vs_buy_hold_q3)} 之间。
-        </p>
+        {s.count === 0 ? (
+          <p className="text-lg">没有哪组参数算出了比买入持有的结果，无法汇总。</p>
+        ) : (
+          <>
+            <p className="text-lg">
+              {s.count} 组参数里，有 {s.beat_count} 组跑赢一直拿着不动（{pct(s.beat_ratio, 0)}）。
+            </p>
+            <p className="text-sm text-muted-foreground">
+              比买入持有的中位数 {signedPct(s.vs_buy_hold_median)}，一半的组合落在{" "}
+              {signedPct(s.vs_buy_hold_q1)} 到 {signedPct(s.vs_buy_hold_q3)} 之间。
+            </p>
+          </>
+        )}
         {s.best && (
           <div className="mt-1 border-l-2 border-blocked/60 pl-3 text-sm">
             <p>
@@ -177,7 +188,8 @@ export function GridView({ data }: { data: GridResult }) {
           <Table data={data} k={k} />
         </div>
         <p className="text-xs text-muted-foreground">
-          加粗框是现在用的参数。鼠标停在格子上能看到这组参数的全部数字。
+          {CELL_KEYS.find(([x]) => x === k)?.[1]}：{CELL_KEYS.find(([x]) => x === k)?.[2]}。
+          加粗框是现在用的参数，鼠标停在格子上能看到这组参数的全部数字。
         </p>
         {data.skipped.length > 0 && (
           <ul className="text-xs text-muted-foreground">
@@ -227,11 +239,9 @@ export function GridView({ data }: { data: GridResult }) {
               </p>
               <p>
                 它在后半段 {h.second_count} 组里排第 {h.second_rank}。
-                {h.second_rank !== undefined &&
-                  h.second_count !== undefined &&
-                  (h.second_rank <= Math.ceil(h.second_count / 3)
-                    ? "仍然靠前，说明前半段挑出来的参数在后半段也站得住。"
-                    : "掉到了后面，说明按历史挑最好的参数，换一段时间不一定还好。")}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                排名越靠前，按历史挑参数越靠得住；这只是一次切分，只能作参考。
               </p>
             </div>
           ) : (

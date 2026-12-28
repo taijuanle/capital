@@ -25,6 +25,18 @@ export interface Stock {
   valuation_note: string | null
 }
 
+/** 某一天的市盈率和它用的财报（美股才有财报字段） */
+export interface ValuationDay {
+  date: string
+  pe_ttm: number | null
+  pb_mrq: number | null
+  eps_ttm: number | null
+  eps_period_end: string | null
+  eps_filed: string | null
+  method: string
+  note: string | null
+}
+
 export interface DataCheck {
   date: string
   check:
@@ -87,6 +99,8 @@ export interface StrategySummary {
   version: number
   params: Record<string, ParamDef>
   summary: string
+  /** 用到的估值数据：pe 市盈率、pb 市净率 */
+  needs_valuation: ("pe" | "pb")[]
 }
 
 export interface StrategyGuide {
@@ -522,6 +536,7 @@ export interface GridResult {
   }
   bias_warning: string
   pool_warning: string
+  notes?: string[]
 }
 
 export interface JournalRow {
@@ -629,6 +644,10 @@ export const api = {
   stocks: () => get<Stock[]>("/stocks"),
   fees: () => get<Record<Market, MarketFees>>("/fees"),
   checks: (symbol: string) => get<DataCheck[]>(`/stocks/${encodeURIComponent(symbol)}/checks`),
+  valuationOn: (symbol: string, date: string) =>
+    get<ValuationDay>(
+      `/stocks/${encodeURIComponent(symbol)}/valuation?date=${encodeURIComponent(date)}`,
+    ),
   startUpdate: (symbols?: string[]) => post<{ job_id: string }>("/data/update", { symbols }),
   updateJob: (id: string) => get<UpdateJob>(`/data/update/${id}`),
   bars: (symbol: string, q: BarsQuery = {}) =>

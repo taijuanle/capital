@@ -53,6 +53,10 @@ class GridPlan:
     def split(self) -> date | None:
         return self.days[len(self.days) // 2] if len(self.days) >= 2 * MIN_HALF_DAYS else None
 
+    @property
+    def first_end(self) -> date:
+        return self.days[len(self.days) // 2 - 1]
+
 
 def plan_grid(
     req: BacktestRequest, axes_in: list[dict], cfg: AppConfig, repo: Repository
@@ -78,9 +82,10 @@ def _same_type(axis: Axis, v):
     return int(round(v)) if axis.type == "int" else float(v)
 
 
-def _run(s: Setup, cfg: AppConfig) -> dict:
+def _run(s: Setup, cfg: AppConfig) -> tuple[dict, list]:
     _, r = run_engine(s, cfg)
-    return run_stats(r.snapshots, r.fills, r.blocked, r.orders, r.actions, s.req.initial_cash)
+    stats = run_stats(r.snapshots, r.fills, r.blocked, r.orders, r.actions, s.req.initial_cash)
+    return stats, r.snapshots
 
 
 def _half(stats: dict) -> dict:
@@ -105,17 +110,13 @@ def run_grid(
         else:
             sv = replace(s.with_definition(s.raw, definition), req=replace(s.req, params=params))
             is_current = cell == plan.current
-            _, r = run_engine(sv, cfg)
-            stats = run_stats(
-                r.snapshots, r.fills, r.blocked, r.orders, r.actions, s.req.initial_cash
-            )
+            stats, snaps = _run(sv, cfg)
             if is_current:
-                current_snaps = r.snapshots
+                current_snaps = snaps
             row = {"params": cell, "is_current": is_current} | stats
             if split is not None:
-                first_end = plan.days[len(plan.days) // 2 - 1]
-                row["first_half"] = _half(_run(_period(sv, s.req.start, first_end), cfg))
-                row["second_half"] = _half(_run(_period(sv, split, s.req.end), cfg))
+                row["first_half"] = _half(_run(_period(sv, s.req.start, plan.first_end), cfg)[0])
+                row["second_half"] = _half(_run(_period(sv, split, s.req.end), cfg)[0])
             rows.append(row)
         if progress is not None:
             progress(i)
@@ -138,6 +139,7 @@ def run_grid(
         "yearly": yearly(current_snaps or [], s.req.initial_cash),
         "bias_warning": BEST_WARNING,
         "pool_warning": BIAS_WARNING,
+        "notes": list(s.notes),
     }
     record = record_of(
         s,

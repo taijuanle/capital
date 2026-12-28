@@ -1,6 +1,7 @@
+import { useQuery } from "@tanstack/react-query"
 import { Plus, X } from "lucide-react"
 
-import type { Indicator } from "@/api/client"
+import { api, type Indicator } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -28,6 +29,14 @@ export function IndicatorPicker({
 }) {
   const { indicators, market } = useRule()
   const spec = useIndicator(value.indicator)
+  const stocks = useQuery({ queryKey: ["stocks"], queryFn: api.stocks })
+  const missing =
+    spec?.needs_valuation === "pe"
+      ? (stocks.data ?? []).filter(
+          (s) =>
+            s.role !== "BENCHMARK" && !s.has_valuation && (market === "ALL" || s.market === market),
+        )
+      : []
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <Select value={value.indicator} onValueChange={(v) => onChange({ indicator: v, params: {} })}>
@@ -87,6 +96,14 @@ export function IndicatorPicker({
           </span>
         )
       })}
+      {missing.length > 0 && (
+        <p className="basis-full text-xs text-muted-foreground">
+          这些股票没有市盈率，用不了这个条件：
+          {missing
+            .map((s) => `${s.name}（${s.valuation_note ?? "本地还没有估值数据，请先更新"}）`)
+            .join("；")}
+        </p>
+      )}
     </div>
   )
 }

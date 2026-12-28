@@ -6,6 +6,7 @@ import { DataTable, type Column } from "@/components/trades/DataTable"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { pct, signedPct } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -125,6 +126,61 @@ const CHECK_COLUMNS: Column<DataCheck>[] = [
   },
 ]
 
+/** 查某一天的市盈率，美股能看到用的是哪一份财报 */
+function ValuationLookup({ stock }: { stock: Stock }) {
+  const [day, setDay] = useState(stock.last_date ?? "")
+  const [asked, setAsked] = useState<string | null>(null)
+  const q = useQuery({
+    queryKey: ["valuation-on", stock.symbol, asked],
+    queryFn: () => api.valuationOn(stock.symbol, asked as string),
+    enabled: !!asked,
+  })
+  const v = q.data
+  const unit = stock.market === "US" ? "美元" : "元"
+  return (
+    <div className="mb-4 flex flex-col gap-1.5 border-b pb-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">查某天的市盈率</span>
+        <Input
+          type="date"
+          className="h-8 w-40"
+          value={day}
+          min={stock.valuation_from ?? undefined}
+          max={stock.last_date ?? undefined}
+          onChange={(e) => setDay(e.target.value)}
+        />
+        <Button size="sm" variant="outline" disabled={!day} onClick={() => setAsked(day)}>
+          查询
+        </Button>
+      </div>
+      {q.isError && <p className="text-destructive">{(q.error as Error).message}</p>}
+      {v && (
+        <>
+          <p>
+            <span className="num">{v.date}</span> 市盈率{" "}
+            <span className="num font-medium">{v.pe_ttm ?? "—"}</span>
+            {v.pb_mrq !== null && (
+              <>
+                ，市净率 <span className="num">{v.pb_mrq}</span>
+              </>
+            )}
+            {v.eps_ttm !== null && (
+              <>
+                ；四个季度摊薄每股收益合计 <span className="num">{v.eps_ttm}</span> {unit}，截至{" "}
+                <span className="num">{v.eps_period_end}</span> 这一季，所用财报中最晚的一份{" "}
+                <span className="num">{v.eps_filed}</span> 公告
+              </>
+            )}
+            。
+          </p>
+          {v.note && <p className="text-muted-foreground">{v.note}</p>}
+          <p className="text-xs text-muted-foreground">算法：{v.method}</p>
+        </>
+      )}
+    </div>
+  )
+}
+
 function ChecksPanel({ stock }: { stock: Stock }) {
   const checks = useQuery({
     queryKey: ["checks", stock.symbol],
@@ -151,6 +207,7 @@ function ChecksPanel({ stock }: { stock: Stock }) {
           </Label>
         </div>
       </div>
+      {stock.has_valuation && <ValuationLookup stock={stock} />}
       {checks.isError ? (
         <p className="text-sm text-destructive">读取检查结果失败：{String(checks.error)}</p>
       ) : (

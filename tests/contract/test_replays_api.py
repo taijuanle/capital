@@ -162,6 +162,11 @@ def test_finish_gives_three_way_comparison(client):
     assert out["reveal"]["symbol"] == "600519.SH"
     run = client.get(f"/api/runs/{out['run_id']}").json()
     assert run["kind"] == "REPLAY" and run["strategy_name"] == "手动重放"
+    for table in ("fills", "equity", "rows"):
+        r = client.get(f"/api/runs/{out['run_id']}/export", params={"table": table})
+        assert r.status_code == 200, table
+    rows = client.get(f"/api/runs/{out['run_id']}/export", params={"table": "rows"})
+    assert len(rows.content.decode("utf-8-sig").strip().splitlines()) == 1 + len(out["rows"])
 
     assert client.post(f"/api/replays/{sid}/orders", json=BUY).status_code == 409
     assert client.post(f"/api/replays/{sid}/finish").json()["run_id"] == out["run_id"]

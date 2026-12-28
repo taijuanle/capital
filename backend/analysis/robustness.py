@@ -79,6 +79,8 @@ def _axis(a: dict, specs: dict, current: dict) -> tuple[Axis, int]:
     pmin, pmax = spec.get("min"), spec.get("max")
     if pmin is not None and lo < _dec(pmin) or pmax is not None and hi > _dec(pmax):
         raise AxisError(f"参数“{label}”的范围是 {pmin} 到 {pmax}")
+    if spec["type"] == "int" and step < 1:
+        step = Decimal(1)
     n = int((hi - lo) / step) + 1
     if n > MAX_COMBOS * 10:
         return Axis(name, label, spec["type"], []), n
@@ -165,7 +167,7 @@ def summarize(rows: list[dict]) -> dict:
     ok = _valid(rows)
     if not ok:
         empty = ("beat_ratio", "best", "vs_buy_hold_median", "vs_buy_hold_q1", "vs_buy_hold_q3")
-        return {"count": len(rows), "beat_count": 0} | dict.fromkeys(empty)
+        return {"count": 0, "beat_count": 0} | dict.fromkeys(empty)
     vs = np.array([r["vs_buy_hold"] for r in ok])
     beat = int((vs > 0).sum())
     best = max(ok, key=lambda r: r["vs_buy_hold"])
@@ -210,6 +212,8 @@ def halves(rows: list[dict], split_date: date) -> dict:
         if r.get("first_half", {}).get("vs_buy_hold") is not None
         and r.get("second_half", {}).get("vs_buy_hold") is not None
     ]
+    if not ok:
+        return out | {"note": "没有哪组参数在前后两段都算出了相对买入持有，无法比较"}
     if not any(r["first_half"]["fills"] for r in ok):
         return out | {"note": "前半段所有参数组合都没有成交，挑不出前半段最好的一组"}
     best = max(ok, key=lambda r: r["first_half"]["vs_buy_hold"])

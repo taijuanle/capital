@@ -14,6 +14,7 @@ from decimal import Decimal
 from html import escape
 
 from backend.analysis.compare import BIAS_WARNING
+from backend.config import FEE_LABELS, is_fee_rate
 
 REPORT_KINDS = ("BACKTEST", "COMPARE_ITEM", "REPLAY", "ROBUSTNESS")
 TABLES = ("fills", "equity", "rows")
@@ -25,27 +26,6 @@ KIND_TEXT = {
     "COMPARE_ITEM": "对比中的一次回测",
     "REPLAY": "历史重放",
     "ROBUSTNESS": "参数稳健性网格",
-}
-
-# (字段, 名称, 显示方式)：rate 按百分比，money 按金额，flag 为是否计入
-FEE_FIELDS = {
-    "CN": (
-        ("commission_rate", "佣金率", "rate"),
-        ("commission_min", "最低佣金", "money"),
-        ("stamp_tax_sell", "卖出印花税", "rate"),
-        ("transfer_fee_rate", "过户费率", "rate"),
-        ("slippage", "滑点", "rate"),
-    ),
-    "US": (
-        ("commission_per_share", "每股佣金", "money"),
-        ("commission_min", "最低佣金", "money"),
-        ("platform_per_share", "每股平台费", "money"),
-        ("platform_min", "最低平台费", "money"),
-        ("commission_platform_cap_rate", "佣金加平台费上限（占成交额）", "rate"),
-        ("settlement_per_share", "每股交收费", "money"),
-        ("sec_fee_enabled", "卖出监管费", "flag"),
-        ("slippage", "滑点", "rate"),
-    ),
 }
 
 FEE_PARTS = (
@@ -543,16 +523,16 @@ def _fees(rec: dict, stock: dict) -> str:
     currency = _currency(stock)
     head = ["费用", *[f"{s['from']} 起" for s in used]]
     rows = []
-    for key, label, kind in FEE_FIELDS[market]:
+    for key, label in FEE_LABELS[market].items():
         cells = []
         for s in used:
             v = s.get(key)
-            if kind == "rate":
-                cells.append(rate(v))
-            elif kind == "money":
-                cells.append(f"{v} {currency}")
-            else:
+            if isinstance(v, bool):
                 cells.append("计入" if v else "不计")
+            elif is_fee_rate(key):
+                cells.append(rate(v))
+            else:
+                cells.append(f"{v} {currency}")
         rows.append([_e(label), *map(_e, cells)])
     return "<h3>交易费用</h3>" + _table(head, rows, set(range(1, len(head))))
 
@@ -601,13 +581,17 @@ def _robustness(r: dict) -> str:
     def params_text(p):
         return "，".join(f"{a['label']} {axis_value(a, p[a['param']])}" for a in axes) if p else "—"
 
-    lead = (
-        f"{s['count']} 组参数里，有 {s['beat_count']} 组跑赢一直拿着不动"
-        f"（{pct(s['beat_ratio'], 0)}）。"
-        f"比买入持有的中位数 {signed_pct(s['vs_buy_hold_median'])}，一半的组合落在 "
-        f"{signed_pct(s['vs_buy_hold_q1'])} 到 {signed_pct(s['vs_buy_hold_q3'])} 之间。"
-    )
-    parts = [f'<p class="lead">{_e(lead)}</p>']
+    if s["count"]:
+        lead = (
+            f"{s['count']} 组参数里，有 {s['beat_count']} 组跑赢一直拿着不动"
+            f"（{pct(s['beat_ratio'], 0)}）。"
+            f"比买入持有的中位数 {signed_pct(s['vs_buy_hold_median'])}，一半的组合落在 "
+            f"{signed_pct(s['vs_buy_hold_q1'])} 到 {signed_pct(s['vs_buy_hold_q3'])} 之间。"
+        )
+    else:
+        lead = "没有哪组参数算出了比买入持有的结果，无法汇总。"
+    parts = [f"<p>{_e(n)}</p>" for n in r.get("notes") or []]
+    parts.append(f'<p class="lead">{_e(lead)}</p>')
     if s.get("best"):
         parts.append(
             f"<p>最好的一组：{_e(params_text(s['best']['params']))}，比买入持有 "
@@ -638,7 +622,21 @@ def _robustness(r: dict) -> str:
         ]
         for row in r["rows"]
     ]
-    out += _section("每组参数的结果", _table(head, rows, set(range(len(axes), len(head)))))
+    explain = (
+        "比买入持有：这组参数的总收益减去一直拿着不动的总收益，正数就是跑赢。"
+        "最大回撤：从最高点最多亏回去多少。交易轮数：完成多少轮建仓到清仓，太少说明结论不可靠。"
+        "前、后半段：把区间按交易日对半分，两段各自从空仓开始回测。"
+    )
+    skipped = "".join(
+        f"<li>没跑：{_e(params_text(x['params']))}——{_e(x['reason'])}</li>"
+        for x in r.get("skipped") or []
+    )
+    out += _section(
+        "每组参数的结果",
+        _table(head, rows, set(range(len(axes), len(head))))
+        + f'<p class="muted">{_e(explain)}</p>'
+        + (f'<ul class="muted">{skipped}</ul>' if skipped else ""),
+    )
 
     if h.get("first_best"):
         text = (

@@ -42,6 +42,13 @@ def test_classic_strategies_load():
         assert d.guide.rule and d.guide.source
 
 
+@pytest.mark.parametrize("sid", ["builtin.ma_cross", "builtin.ma_market_filter", "builtin.macd"])
+def test_fast_must_be_shorter_than_slow(sid):
+    raw = builtin_raw()[sid]
+    with pytest.raises(StrategyError, match="要小于"):
+        resolve(raw, {"fast": 30, "slow": 30})
+
+
 def test_params_substituted_with_defaults_and_overrides():
     d = load("builtin.ma_cross")
     assert d.entry.all[0].params == {"n": 20}

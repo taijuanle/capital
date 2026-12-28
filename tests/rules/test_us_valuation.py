@@ -91,6 +91,11 @@ def test_parse_without_diluted_eps_says_why():
 
 def test_aapl_filing_day_and_next_day():
     val = daily_valuation(bars("us_aapl_2024_q1"), actions("us_aapl_2024_q1"), filings("aapl"))
+    # 区间第一天用的是 2023-11-03 公告的年报
+    r = row(val, "2024-01-02")
+    assert r["eps_ttm"] == pytest.approx(6.13, abs=1e-9)
+    assert r["pe_ttm"] == pytest.approx(185.64 / 6.13, abs=1e-4)
+    assert r["eps_filed"] == D("2023-11-03")
     # 2024-02-02 公告 2024 财年第一季度，当天还不能用：
     # 2023 财年 Q1 1.88 + Q2 1.52 + Q3 1.26 + Q4（6.13 − 1.88 − 1.52 − 1.26 = 1.47）= 6.13
     r = row(val, "2024-02-02")
@@ -108,6 +113,12 @@ def test_aapl_filing_day_and_next_day():
 
 def test_msft_fourth_quarter_from_annual_report():
     val = daily_valuation(bars("us_msft_2024_07"), actions("us_msft_2024_07"), filings("msft"))
+    # 07-24 用的是 2024-04-25 公告的第三季度季报，四季合计与 07-30 相同
+    r = row(val, "2024-07-24")
+    assert r["eps_ttm"] == pytest.approx(11.54, abs=1e-9)
+    assert r["pe_ttm"] == pytest.approx(428.90 / 11.54, abs=1e-4)
+    assert r["eps_period_end"] == D("2024-03-31")
+    assert r["eps_filed"] == D("2024-04-25")
     # 07-30 年报公告当天：2023 财年 Q4（9.68 − 2.35 − 2.20 − 2.45 = 2.68）+ 2.99 + 2.93 + 2.94
     r = row(val, "2024-07-30")
     assert r["eps_ttm"] == pytest.approx(11.54, abs=1e-9)

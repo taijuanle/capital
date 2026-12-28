@@ -48,6 +48,11 @@ def test_int_axis_rounds_and_dedupes():
     assert all(isinstance(v, int) for v in ax.values)
 
 
+def test_int_axis_tiny_step_counts_after_rounding():
+    (ax,) = expand_axes([_axis("lookback_years", 1, 10, 0.001)], SPECS, CURRENT)
+    assert ax.values == list(range(1, 11))
+
+
 def test_combos_cover_the_product_in_order():
     axes = expand_axes(
         [_axis("drawdown_entry", 0.2, 0.3, 0.1), _axis("lookback_years", 2, 3, 1)], SPECS, CURRENT
@@ -158,6 +163,14 @@ def test_halves_without_any_trade_in_first_half():
     h = halves(rows, date(2023, 1, 3))
     assert h["first_best"] is None
     assert "没有成交" in h["note"]
+
+
+def test_halves_and_summary_without_any_result():
+    rows = [{"params": {"x": 1, "y": 1}, "vs_buy_hold": None, "total_return": None}]
+    assert summarize(rows)["count"] == 0
+    h = halves(rows, date(2023, 1, 3))
+    assert h["first_best"] is None
+    assert "无法比较" in h["note"]
 
 
 def _snap(d, eq, bh):

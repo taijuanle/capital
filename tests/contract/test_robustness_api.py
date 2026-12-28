@@ -42,6 +42,23 @@ def test_grid_job_runs_and_saves_record(client):
     assert sum(r["is_current"] for r in result["rows"]) == 1
 
 
+def test_invalid_combinations_are_skipped_and_listed(client):
+    body = BODY | {"axes": [{"param": "fast", "from": 5, "to": 15, "step": 5}]}
+    job = _wait(client, client.post("/api/robustness", json=body).json()["job_id"])
+    result = client.get(f"/api/runs/{job['run_id']}").json()["result"]
+    assert [r["params"] for r in result["rows"]] == [{"fast": 5}]
+    assert [s["params"] for s in result["skipped"]] == [{"fast": 10}, {"fast": 15}]
+    assert "短均线天数要小于长均线天数" in result["skipped"][0]["reason"]
+    assert result["summary"]["count"] <= 1
+
+
+def test_custom_fees_are_noted_in_grid_result(client):
+    body = BODY | {"fees": {"commission_rate": 0.001}}
+    job = _wait(client, client.post("/api/robustness", json=body).json()["job_id"])
+    result = client.get(f"/api/runs/{job['run_id']}").json()["result"]
+    assert any("自定义费用" in n for n in result["notes"])
+
+
 def test_too_many_combinations(client):
     body = BODY | {
         "axes": [

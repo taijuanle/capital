@@ -91,6 +91,58 @@ def get_checks(
     ]
 
 
+US_PE_METHOD = (
+    "股价 ÷ 最近四个季度摊薄每股收益之和；第四季度用全年减前三季度得出；"
+    "财报从公告日的下一个交易日起才用"
+)
+
+
+def _num(x) -> float | None:
+    return None if x is None else round(float(x), 6)
+
+
+@router.get("/stocks/{symbol}/valuation")
+def valuation_on(
+    symbol: str,
+    day: date = Query(..., alias="date"),
+    cfg: AppConfig = Depends(config),
+    repo: Repository = Depends(repository),
+):
+    """某一天的市盈率和它用的财报。day 不是交易日时取之前最近的交易日。"""
+    try:
+        stock = cfg.universe.get(symbol)
+    except KeyError as e:
+        raise ApiError(404, "UNKNOWN_SYMBOL", f"股票池中没有 {symbol}") from e
+    if not repo.has(symbol, stock.market):
+        raise ApiError(404, "NO_DATA", f"本地没有 {symbol} 的数据，请先更新数据")
+    data = repo.load(symbol, stock.market)
+    if not data.has_valuation():
+        reason = stock.valuation_note or "本地还没有估值数据，请先更新数据"
+        raise ApiError(404, "NO_VALUATION", f"{stock.name}没有市盈率：{reason}")
+    row = data.valuation_on(day)
+    if row is None:
+        raise ApiError(404, "NO_VALUATION", f"{day} 之前没有估值记录")
+    pe = _num(row["pe_ttm"])
+    if stock.market == "US":
+        method = US_PE_METHOD
+        note = (
+            None if pe is not None else "这一天最近四个季度的每股收益凑不齐或合计不为正，没有市盈率"
+        )
+    else:
+        method = "BaoStock 每日估值（滚动市盈率）"
+        note = "亏损时市盈率为负，不参与分位" if pe is not None and pe <= 0 else None
+    return {
+        "date": row["date"],
+        "pe_ttm": pe,
+        "pb_mrq": _num(row["pb_mrq"]),
+        "eps_ttm": _num(row["eps_ttm"]),
+        "eps_period_end": row["eps_period_end"],
+        "eps_filed": row["eps_filed"],
+        "method": method,
+        "note": note,
+    }
+
+
 @router.post("/data/update")
 def start_update(
     body: UpdateIn,

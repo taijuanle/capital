@@ -55,6 +55,23 @@ def test_stock_valuation_fields(client, repo):
     assert moutai["has_valuation"] is True and moutai["valuation_from"] == "2024-01-02"
 
 
+def test_valuation_on_a_day_traces_to_the_filing(client, repo):
+    _add_aapl_valuation(repo)
+    r = client.get("/api/stocks/AAPL/valuation", params={"date": "2024-01-06"})
+    assert r.status_code == 200
+    v = r.json()
+    assert v["date"] == "2024-01-05"
+    assert v["eps_period_end"] == "2023-09-30" and v["eps_filed"] == "2023-11-03"
+    assert v["eps_filed"] < v["date"]
+    assert v["pe_ttm"] > 0 and v["pb_mrq"] is None
+    assert "下一个交易日" in v["method"]
+    moutai = client.get("/api/stocks/600519.SH/valuation", params={"date": "2024-01-05"}).json()
+    assert moutai["pe_ttm"] > 0 and moutai["eps_filed"] is None
+    r = client.get("/api/stocks/TSM/valuation", params={"date": "2024-01-05"})
+    assert r.status_code == 404
+    assert "新台币" in r.json()["error"]["message"]
+
+
 def test_valuation_template_is_for_all_markets(client):
     rows = {r["id"]: r for r in client.get("/api/strategies").json()}
     assert rows["tpl.valuation_low"]["market_scope"] == "ALL"
