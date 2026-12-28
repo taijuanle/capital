@@ -87,6 +87,7 @@ export function RobustnessPanel({ run, defs }: { run: Run; defs: Record<string, 
         end: run.request.end ?? undefined,
         params: run.request.params,
         initial_cash: run.request.initial_cash ?? undefined,
+        fees: run.request.fees,
         axes: axes.map((a) => toInput(a, defs[a.param])),
       }),
     onSuccess: (r) => {

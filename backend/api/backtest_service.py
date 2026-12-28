@@ -18,7 +18,17 @@ from backend.analysis.diagnostics import PriceSeries, diagnose
 from backend.analysis.roundtrips import build_round_trips
 from backend.api import strategy_source
 from backend.api.errors import ApiError
-from backend.config import AppConfig, StockConfig
+from backend.config import (
+    EDITABLE_FEES,
+    FEE_LABELS,
+    AppConfig,
+    FeeOverrideError,
+    FeeTable,
+    StockConfig,
+    fee_display,
+    fee_text,
+    parse_fee_overrides,
+)
 from backend.data.repository import Repository, SymbolData
 from backend.engine.engine import Engine, EngineSettings, RunResult
 from backend.market.cn import CNRules
@@ -52,6 +62,8 @@ class BacktestRequest:
     end: date | None = None
     params: dict = field(default_factory=dict)
     initial_cash: Decimal | None = None
+    # 本次覆盖的费率 {字段: 数值字符串}；空表示全用默认值
+    fees: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -61,6 +73,7 @@ class BacktestRequest:
             "end": self.end.isoformat() if self.end else None,
             "params": self.params,
             "initial_cash": str(self.initial_cash) if self.initial_cash is not None else None,
+            "fees": self.fees,
         }
 
     @staticmethod
@@ -72,6 +85,7 @@ class BacktestRequest:
             end=date.fromisoformat(d["end"]) if d.get("end") else None,
             params=d.get("params") or {},
             initial_cash=Decimal(d["initial_cash"]) if d.get("initial_cash") else None,
+            fees=d.get("fees") or {},
         )
 
 
@@ -129,6 +143,7 @@ class Setup:
     benchmark: SymbolData | None
     benchmark_symbol: str
     benchmark_market: str
+    fees: FeeTable
     notes: tuple[str, ...] = ()
 
     @property
@@ -159,6 +174,26 @@ def resolve_for(raw: dict, params: dict | None, stock: StockConfig) -> StrategyD
     return definition
 
 
+def fees_for(cfg: AppConfig, market: str, overrides: dict) -> tuple[FeeTable, dict, str | None]:
+    """本次使用的费率表、整理后的覆盖值和结果说明；覆盖值不合规返回 400 BAD_FEES。"""
+    try:
+        parsed = parse_fee_overrides(market, overrides or {})
+        table = cfg.fees.with_overrides(market, overrides or {})
+    except FeeOverrideError as e:
+        raise ApiError(400, "BAD_FEES", str(e)) from e
+    values = {k: parsed[k] for k in EDITABLE_FEES[market] if k in parsed}
+    if not values:
+        return table, {}, None
+    default = cfg.fees.current(market)
+    labels = FEE_LABELS[market]
+    changes = "、".join(
+        f"{labels[k]} {fee_display(market, k, v)}"
+        f"（默认 {fee_display(market, k, getattr(default, k))}）"
+        for k, v in values.items()
+    )
+    return table, {k: fee_text(v) for k, v in values.items()}, f"本次使用了自定义费用：{changes}"
+
+
 def _signal_start_notes(
     definition: StrategyDefinition,
     data: SymbolData,
@@ -185,6 +220,7 @@ def prepare(
 ) -> Setup:
     """raw 为策略定义原文；重算时传入存档里的快照，内置策略之后改了也不影响。"""
     stock = stock_of(cfg, repo, req.symbol)
+    fees, fee_overrides, fee_note = fees_for(cfg, stock.market, req.fees)
     if raw is None:
         try:
             raw = strategy_source.get_raw(req.strategy_id)
@@ -211,7 +247,7 @@ def prepare(
     bsym = cfg.universe.market_benchmark[stock.market]
     bmarket = cfg.universe.get(bsym).market
     benchmark = repo.load(bsym, bmarket) if repo.has(bsym, bmarket) else None
-    notes = []
+    notes = [fee_note] if fee_note else []
     uses_benchmark = any(c.indicator == "benchmark_above_sma" for c in definition.all_conditions())
     if uses_benchmark and benchmark is None:
         notes.append(f"本地没有基准 {bsym} 的数据，大盘过滤条件始终不满足")
@@ -225,8 +261,12 @@ def prepare(
             )
     if not (uses_benchmark and benchmark is None):
         notes += _signal_start_notes(definition, data, benchmark, start, end)
-    effective = BacktestRequest(req.symbol, req.strategy_id, start, end, req.params, cash)
-    return Setup(effective, stock, data, raw, definition, benchmark, bsym, bmarket, tuple(notes))
+    effective = BacktestRequest(
+        req.symbol, req.strategy_id, start, end, req.params, cash, fee_overrides
+    )
+    return Setup(
+        effective, stock, data, raw, definition, benchmark, bsym, bmarket, fees, tuple(notes)
+    )
 
 
 def run_engine(
@@ -238,7 +278,7 @@ def run_engine(
         settings,
         s.data,
         rules_for(cfg, s.stock.market),
-        cfg.fees,
+        s.fees,
         source or RuleStrategy(s.definition),
         benchmark=s.benchmark,
         fund_plan=fund_plan_of(s.definition) if use_fund_plan else None,
@@ -314,7 +354,8 @@ def record_of(
         strategy_name=s.definition.name,
         request=req.to_dict() | (extra_request or {}),
         strategy_snapshot={"raw": s.raw, "resolved": s.definition.model_dump(mode="json")},
-        config_snapshot=cfg.snapshot() | {"initial_cash": str(req.initial_cash)},
+        config_snapshot=cfg.snapshot()
+        | {"fees": s.fees.snapshot(), "initial_cash": str(req.initial_cash)},
         data_version=data_version,
         engine_version=__version__,
         result=result,

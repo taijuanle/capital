@@ -14,7 +14,7 @@ from backend.analysis.report import ExportError, render_html, to_csv
 from backend.api.backtest_service import BacktestRequest, run_backtest
 from backend.api.deps import config, repository, run_store
 from backend.api.errors import ApiError
-from backend.config import AppConfig
+from backend.config import EDITABLE_FEES, FEE_LABELS, FIXED_FEES, AppConfig
 from backend.data.repository import Repository
 from backend.storage.runs import RunStore
 
@@ -30,7 +30,7 @@ class BacktestIn(BaseModel):
     end: date | None = None
     params: dict[str, Any] = Field(default_factory=dict)
     initial_cash: Decimal | None = None
-    fee_overrides: None = None  # 第一版不支持改费率，保留字段
+    fees: dict[str, Any] = Field(default_factory=dict)
 
 
 def _run_out(record) -> dict:
@@ -62,9 +62,30 @@ def create_backtest(
         end=body.end,
         params=body.params,
         initial_cash=body.initial_cash,
+        fees=body.fees,
     )
     _, _, record = run_backtest(req, cfg, repo, store)
     return _run_out(record)
+
+
+@router.get("/fees")
+def fee_defaults(cfg: AppConfig = Depends(config)):
+    """各市场现行默认费率；editable 可在回测页改，fixed 由规定决定只显示。"""
+    snap = cfg.fees.snapshot()
+    out = {}
+    for market in ("CN", "US"):
+        current = cfg.fees.current(market).model_dump(mode="json")
+        out[market] = {
+            "rates": current,
+            "editable": list(EDITABLE_FEES[market]),
+            "limits": {
+                k: (None if v is None else str(v)) for k, v in EDITABLE_FEES[market].items()
+            },
+            "fixed": list(FIXED_FEES[market]),
+            "labels": FEE_LABELS[market],
+            "segments": snap[market],
+        }
+    return out
 
 
 @router.get("/runs")

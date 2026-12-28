@@ -8,6 +8,7 @@ import { KChart } from "@/components/charts/KChart"
 import { RunComparisons } from "@/components/compare/RunComparisons"
 import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel"
 import { ExportLinks } from "@/components/ExportLinks"
+import { FeeSection } from "@/components/FeeSection"
 import { FundPlanPanel } from "@/components/metrics/FundPlanPanel"
 import { MetricCards } from "@/components/metrics/MetricCards"
 import { BlockedTable } from "@/components/trades/BlockedTable"
@@ -28,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { feeOverrides, toFeeInput } from "@/lib/fees"
 import { signedPct, toneOf } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -338,6 +340,7 @@ export function BacktestPage() {
   const [start, setStart] = useState("")
   const [end, setEnd] = useState("")
   const [cash, setCash] = useState("")
+  const [fees, setFees] = useState<Record<string, string>>({})
   const [filledFrom, setFilledFrom] = useState<string | null>(null)
 
   const universe = (stocks.data ?? []).filter((s) => s.role === "UNIVERSE" && s.status !== "UNAVAILABLE")
@@ -386,6 +389,9 @@ export function BacktestPage() {
     setStart(r.request.start ?? "")
     setEnd(r.request.end ?? "")
     setCash(r.request.initial_cash ? String(Number(r.request.initial_cash)) : "")
+    setFees(
+      Object.fromEntries(Object.entries(r.request.fees ?? {}).map(([k, v]) => [k, toFeeInput(k, v)])),
+    )
     setFilledFrom(r.run_id)
   }, [run.data, strategies.data])
 
@@ -403,6 +409,7 @@ export function BacktestPage() {
         end: end || undefined,
         params: overrides,
         initial_cash: cash || undefined,
+        fees: feeOverrides(fees),
       })
     },
     onSuccess: (r) => {
@@ -416,6 +423,7 @@ export function BacktestPage() {
   function changeSymbol(v: string) {
     setSymbol(v)
     const next = universe.find((s) => s.symbol === v)
+    if (next?.market !== stock?.market) setFees({})
     const ok = (strategies.data ?? []).find(
       (s) => s.id === strategyId && (s.market_scope === "ALL" || s.market_scope === next?.market),
     )
@@ -542,6 +550,8 @@ export function BacktestPage() {
             onChange={(e) => setCash(e.target.value)}
           />
         </div>
+
+        {stock && <FeeSection market={stock.market} value={fees} onChange={setFees} />}
 
         <Button
           size="lg"

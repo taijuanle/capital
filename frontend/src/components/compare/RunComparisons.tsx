@@ -25,6 +25,7 @@ function requestOf(run: Run): CompareRequest {
     end: q.end ?? undefined,
     params: q.params,
     initial_cash: q.initial_cash ?? undefined,
+    fees: q.fees,
   }
 }
 

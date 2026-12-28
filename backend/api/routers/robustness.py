@@ -36,6 +36,7 @@ class GridIn(BaseModel):
     end: date | None = None
     params: dict[str, Any] = Field(default_factory=dict)
     initial_cash: Decimal | None = None
+    fees: dict[str, Any] = Field(default_factory=dict)
     axes: list[AxisIn]
 
 
@@ -47,7 +48,13 @@ def start_grid(
     store: RunStore = Depends(run_store),
 ):
     req = BacktestRequest(
-        body.symbol, body.strategy_id, body.start, body.end, body.params, body.initial_cash
+        body.symbol,
+        body.strategy_id,
+        body.start,
+        body.end,
+        body.params,
+        body.initial_cash,
+        body.fees,
     )
     axes = [{"param": a.param, "from": a.from_, "to": a.to, "step": a.step} for a in body.axes]
     plan = robustness_service.plan_grid(req, axes, cfg, repo)

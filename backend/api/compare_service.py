@@ -290,4 +290,5 @@ def request_of(body) -> BacktestRequest:
         end=body.end,
         params=body.params,
         initial_cash=body.initial_cash,
+        fees=body.fees,
     )

@@ -26,6 +26,7 @@ class _Base(BaseModel):
     end: date | None = None
     params: dict[str, Any] = Field(default_factory=dict)
     initial_cash: Decimal | None = None
+    fees: dict[str, Any] = Field(default_factory=dict)
 
 
 class StrategiesIn(BaseModel):

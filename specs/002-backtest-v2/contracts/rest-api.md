@@ -6,11 +6,11 @@
 
 | 方法与路径 | 说明 |
 |---|---|
-| `GET /api/fees` | 各市场当前生效的默认费率和可改字段：`{CN: {rates: {...}, editable: [...], fixed: [...]}, US: {...}}`；`fixed` 为只显示的监管类费用 |
+| `GET /api/fees` | 各市场当前生效的默认费率和可改字段：`{CN: {rates, editable, limits, fixed, labels, segments}, US: {...}}`；`fixed` 为只显示的监管类费用，`limits` 为可改字段的上限（`null` 表示只要求不小于 0），`segments` 为按生效日期分段的完整费率（印花税 2023-08-28 起减半） |
 
 `POST /api/backtests` 的 body 增加可选 `fees: {字段: 数值字符串}`。不允许的字段、负数、超出上限返回 400 `BAD_FEES`，`message` 写明哪个字段为什么不行。`POST /api/compare/exits`、`/api/compare/tiers`、`/api/robustness` 同样接受 `fees`。
 
-结果的 `summary.notes` 在使用了自定义费用时包含一条“本次使用了自定义费用：佣金率 0.0001（默认 0.00025）……”。
+结果的 `summary.notes` 在使用了自定义费用时包含一条“本次使用了自定义费用：佣金率 0.01%（默认 0.025%）、最低佣金 0 元（默认 5 元）”。运行记录的 `request.fees` 存整理后的覆盖值（`"0.0010"` 存为 `"0.001"`），重算沿用；回测页的“卖出规则对比”“资金分档对比”“参数稳健性”都带上同一组 `fees`。
 
 ## 参数稳健性
 

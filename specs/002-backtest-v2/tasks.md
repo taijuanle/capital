@@ -131,13 +131,13 @@ description: "股票回测模拟器第二版的任务清单"
 
 ### Tests for User Story 5
 
-- [ ] T035 [P] [US5] 写 `tests/contract/test_fees_api.py`：`GET /api/fees` 字段；带 `fees` 的回测每笔佣金按新费率；结果说明列出改动；不允许的字段和超限 400 `BAD_FEES`；重算、卖出规则对比、资金分档对比、网格使用同一费率（SC-008）
+- [x] T035 [P] [US5] 写 `tests/contract/test_fees_api.py`：`GET /api/fees` 字段；带 `fees` 的回测每笔佣金按新费率；结果说明列出改动；不允许的字段和超限 400 `BAD_FEES`；重算、卖出规则对比、资金分档对比、网格使用同一费率（SC-008）
 
 ### Implementation for User Story 5
 
-- [ ] T036 [US5] `backend/api/backtest_service.py`：`BacktestRequest.fees`，`Setup.fees`，`run_engine` 用 `Setup.fees`，配置快照记录实际费率，结果说明列改动；`compare_service`、`robustness_service` 传递 `fees`
-- [ ] T037 [US5] 加 `GET /api/fees`；回测、对比、网格接口接受 `fees`
-- [ ] T038 [US5] 前端：回测页可折叠的“交易费用”区（可改字段为输入框、固定字段只显示）；`RunComparisons` 的请求带上 `fees`；重新打开记录时回填
+- [x] T036 [US5] `backend/api/backtest_service.py`：`BacktestRequest.fees`，`Setup.fees`，`run_engine` 用 `Setup.fees`，配置快照记录实际费率，结果说明列改动；`compare_service`、`robustness_service` 传递 `fees`
+- [x] T037 [US5] 加 `GET /api/fees`；回测、对比、网格接口接受 `fees`
+- [x] T038 [US5] 前端：回测页可折叠的“交易费用”区（可改字段为输入框、固定字段只显示）；`RunComparisons` 的请求带上 `fees`；重新打开记录时回填
 
 **Checkpoint**: quickstart.md 第 5 节通过
 

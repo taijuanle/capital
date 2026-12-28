@@ -260,6 +260,23 @@ export interface CompareRequest {
   end?: string
   params?: Record<string, number | string>
   initial_cash?: string
+  fees?: FeeOverrides
+}
+
+/** 本次覆盖的费率 {字段: 数值字符串}，只含可改字段 */
+export type FeeOverrides = Record<string, string>
+
+export interface MarketFees {
+  /** 现行默认费率 */
+  rates: Record<string, string | boolean>
+  editable: string[]
+  /** 可改字段的上限；null 表示只要求不小于 0 */
+  limits: Record<string, string | null>
+  /** 由规定决定、只显示的费用 */
+  fixed: string[]
+  labels: Record<string, string>
+  /** 按生效日期分段的完整费率 */
+  segments: ({ from: string } & Record<string, string | boolean>)[]
 }
 
 export interface CompareRow {
@@ -297,6 +314,7 @@ export interface BacktestRequest {
   end?: string
   params?: Record<string, number | string>
   initial_cash?: string
+  fees?: FeeOverrides
 }
 
 export interface Run {
@@ -609,6 +627,7 @@ export interface BarsQuery {
 
 export const api = {
   stocks: () => get<Stock[]>("/stocks"),
+  fees: () => get<Record<Market, MarketFees>>("/fees"),
   checks: (symbol: string) => get<DataCheck[]>(`/stocks/${encodeURIComponent(symbol)}/checks`),
   startUpdate: (symbols?: string[]) => post<{ job_id: string }>("/data/update", { symbols }),
   updateJob: (id: string) => get<UpdateJob>(`/data/update/${id}`),

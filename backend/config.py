@@ -161,23 +161,56 @@ FIXED_FEES: dict[str, tuple[str, ...]] = {
     "CN": ("stamp_tax_sell", "transfer_fee_rate"),
     "US": ("commission_platform_cap_rate", "settlement_per_share", "sec_fee_enabled"),
 }
+FEE_LABELS: dict[str, dict[str, str]] = {
+    "CN": {
+        "commission_rate": "佣金率",
+        "commission_min": "最低佣金",
+        "slippage": "滑点",
+        "stamp_tax_sell": "印花税（卖出）",
+        "transfer_fee_rate": "过户费率",
+    },
+    "US": {
+        "commission_per_share": "每股佣金",
+        "commission_min": "最低佣金",
+        "platform_per_share": "每股平台费",
+        "platform_min": "最低平台费",
+        "slippage": "滑点",
+        "commission_platform_cap_rate": "佣金和平台费上限（占成交额）",
+        "settlement_per_share": "每股交收费",
+        "sec_fee_enabled": "SEC 卖出监管费",
+    },
+}
 
 
-def _parse_overrides(market: str, overrides: dict) -> dict[str, Decimal]:
+def fee_text(value: Decimal) -> str:
+    """0.00100 → 0.001，5 → 5；不用科学计数法。"""
+    return format(value.normalize(), "f")
+
+
+def fee_display(market: str, field: str, value: Decimal) -> str:
+    """给人看的费用：按比例收的写成百分数，其余带币种。"""
+    if field.endswith("_rate") or field in ("slippage", "stamp_tax_sell"):
+        return f"{fee_text(value * 100)}%"
+    return f"{fee_text(value)} {'元' if market == 'CN' else '美元'}"
+
+
+def parse_fee_overrides(market: str, overrides: dict) -> dict[str, Decimal]:
     allowed = EDITABLE_FEES[market]
+    labels = FEE_LABELS[market]
     out: dict[str, Decimal] = {}
     for field, raw in overrides.items():
+        name = f"{labels.get(field, field)}（{field}）"
         if field not in allowed:
-            raise FeeOverrideError(f"{field} 不能在回测页修改")
+            raise FeeOverrideError(f"{name} 不能在回测页修改")
         try:
             value = Decimal(str(raw))
         except ArithmeticError:
-            raise FeeOverrideError(f"{field} 不是数字：{raw}") from None
+            raise FeeOverrideError(f"{name} 不是数字：{raw}") from None
         if not value.is_finite() or value < 0:
-            raise FeeOverrideError(f"{field} 不能小于 0")
+            raise FeeOverrideError(f"{name} 不能小于 0")
         cap = allowed[field]
         if cap is not None and value > cap:
-            raise FeeOverrideError(f"{field} 不能超过 {cap}")
+            raise FeeOverrideError(f"{name} 不能超过 {fee_text(cap)}")
         out[field] = value
     return out
 
@@ -191,7 +224,7 @@ class FeeTable:
 
     def with_overrides(self, market: str, overrides: dict) -> FeeTable:
         """把本市场每个生效分段的可改字段换成 overrides 里的值。"""
-        values = _parse_overrides(market, overrides)
+        values = parse_fee_overrides(market, overrides)
         if not values:
             return self
         cn, us = self._cn, self._us

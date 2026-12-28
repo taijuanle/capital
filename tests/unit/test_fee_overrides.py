@@ -5,7 +5,13 @@ from decimal import Decimal
 
 import pytest
 
-from backend.config import EDITABLE_FEES, FIXED_FEES, FeeOverrideError, load_config
+from backend.config import (
+    EDITABLE_FEES,
+    FEE_LABELS,
+    FIXED_FEES,
+    FeeOverrideError,
+    load_config,
+)
 
 
 @pytest.fixture(scope="module")
@@ -60,3 +66,4 @@ def test_editable_and_fixed_cover_every_field():
     for market, model in (("CN", CNFeeRates), ("US", USFeeRates)):
         assert set(EDITABLE_FEES[market]) | set(FIXED_FEES[market]) == set(model.model_fields)
         assert not set(EDITABLE_FEES[market]) & set(FIXED_FEES[market])
+        assert set(FEE_LABELS[market]) == set(model.model_fields)
