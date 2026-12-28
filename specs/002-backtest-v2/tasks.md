@@ -82,20 +82,20 @@ description: "股票回测模拟器第二版的任务清单"
 
 ### Tests for User Story 3
 
-- [ ] T018 [P] [US3] 在 `tests/fixtures/` 存苹果、英伟达的 SEC 每股收益申报片段（从实际下载的 JSON 截取，注明来源和下载日期）
-- [ ] T019 [P] [US3] 写 `tests/rules/test_us_valuation.py`：手算 3 只股票各 3 个日期（含英伟达 2024-06-07 / 06-10 拆股前后、一份财报公告当天与下一天、更正申报）的 TTM 每股收益和市盈率（SC-004）；第四季度由年报减前三季；四季合计亏损时无值；四季不连续时无值
-- [ ] T020 [P] [US3] 在 `tests/lookahead/` 加美股估值截断测试：截断行情和财报到第 k 天重算，前 k 天的估值不变；以及 `pe_percentile` 在美股上的截断测试（SC-005）
-- [ ] T021 [P] [US3] 写 `tests/contract/test_valuation_api.py`：`/api/stocks` 的估值字段；台积电运行估值低位建仓返回 400 `NO_VALUATION` 和原因；苹果的卖出规则对比含“估值回到高位再卖”
+- [x] T018 [P] [US3] 在 `tests/fixtures/` 存苹果、英伟达的 SEC 每股收益申报片段（从实际下载的 JSON 截取，注明来源和下载日期）
+- [x] T019 [P] [US3] 写 `tests/rules/test_us_valuation.py`：手算 3 只股票各 3 个日期（含英伟达 2024-06-07 / 06-10 拆股前后、一份财报公告当天与下一天、更正申报）的 TTM 每股收益和市盈率（SC-004）；第四季度由年报减前三季；四季合计亏损时无值；四季不连续时无值
+- [x] T020 [P] [US3] 在 `tests/lookahead/` 加美股估值截断测试：截断行情和财报到第 k 天重算，前 k 天的估值不变；以及 `pe_percentile` 在美股上的截断测试（SC-005）
+- [x] T021 [P] [US3] 写 `tests/contract/test_valuation_api.py`：`/api/stocks` 的估值字段；台积电运行估值低位建仓返回 400 `NO_VALUATION` 和原因；苹果的卖出规则对比含“估值回到高位再卖”
 
 ### Implementation for User Story 3
 
-- [ ] T022 [US3] `backend/data/raw_store.py` 加 `save_bytes`、`read_bytes`、`list_json`；实现 `backend/data/sources/sec_source.py`（带 User-Agent、限速、失败抛出带原因的错误）
-- [ ] T023 [US3] 实现 `backend/data/fundamentals.py`：解析 companyfacts 为申报记录；`daily_valuation(bars, actions, filings)` 按 research.md R2、R4 计算每日 `eps_ttm`、`pe_ttm`、`eps_period_end`、`eps_filed`
-- [ ] T024 [US3] `backend/data/update.py`、`backend/api/data_service.py`：有 `cik` 的美股在行情之后下载财报（同一天已下载过就复用）、写 `fundamentals` 和 `valuation`；财报失败只影响估值，消息里写原因
-- [ ] T025 [US3] `backend/data/checks.py` 加 `check_valuation`：与 yfinance `trailingPE` 比较，超过 10% 为 WARN；写进检查报告
-- [ ] T026 [US3] 指标与策略：`pe_percentile` 改为按数据可用性限制；新增 `pb_percentile`（只有 A 股）；`tpl_valuation_low.yaml` 改为 ALL；`backtest_service.prepare` 在没有估值数据时返回 `NO_VALUATION`；`analysis/compare.py` 的卖出规则改为 `needs_valuation`
-- [ ] T027 [US3] 接口与前端：`/api/stocks` 加估值字段；数据页显示估值起始日、最近财报日或原因；卖出规则对比按 `has_valuation` 显示
-- [ ] T028 [US3] 下载 9 只美股财报并重算估值，运行检查，结果写进 research.md R5
+- [x] T022 [US3] `backend/data/raw_store.py` 加 `save_bytes`、`read_bytes`、`list_json`；实现 `backend/data/sources/sec_source.py`（带 User-Agent、限速、失败抛出带原因的错误）
+- [x] T023 [US3] 实现 `backend/data/fundamentals.py`：解析 companyfacts 为申报记录；`daily_valuation(bars, actions, filings)` 按 research.md R2、R4 计算每日 `eps_ttm`、`pe_ttm`、`eps_period_end`、`eps_filed`
+- [x] T024 [US3] `backend/data/update.py`、`backend/api/data_service.py`：有 `cik` 的美股在行情之后下载财报（同一天已下载过就复用）、写 `fundamentals` 和 `valuation`；财报失败只影响估值，消息里写原因
+- [x] T025 [US3] `backend/data/checks.py` 加 `check_valuation`：与 yfinance `trailingPE` 比较，超过 10% 为 WARN；写进检查报告
+- [x] T026 [US3] 指标与策略：`pe_percentile` 改为按数据可用性限制；新增 `pb_percentile`（只有 A 股）；`tpl_valuation_low.yaml` 改为 ALL；`backtest_service.prepare` 在没有估值数据时返回 `NO_VALUATION`；`analysis/compare.py` 的卖出规则改为 `needs_valuation`
+- [x] T027 [US3] 接口与前端：`/api/stocks` 加估值字段；数据页显示估值起始日、最近财报日或原因；卖出规则对比按 `has_valuation` 显示
+- [x] T028 [US3] 下载 9 只美股财报并重算估值，运行检查，结果写进 research.md R5
 
 **Checkpoint**: quickstart.md 第 3 节通过
 

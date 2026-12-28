@@ -243,8 +243,8 @@ def _check_semantics(d: StrategyDefinition) -> None:
             except IndicatorError as e:
                 raise StrategyError(str(e)) from e
             spec = REGISTRY[name]
-            if spec.markets == "CN" and d.market_scope != "CN":
-                raise StrategyError(f"指标“{spec.label}”只适用于 A 股，策略的适用市场必须为 CN")
+            if spec.needs_valuation == "pb" and d.market_scope == "US":
+                raise StrategyError(f"美股没有市净率数据，不能用“{spec.label}”")
             if c.op.startswith("cross") and spec.kind == "state":
                 raise StrategyError(f"指标“{spec.label}”只有当天一个值，不能用上穿、下穿")
     fp = d.fund_plan
@@ -255,6 +255,16 @@ def _check_semantics(d: StrategyDefinition) -> None:
             raise StrategyError("各档比例之和加保留现金比例不能超过 100%")
     if d.sizing.kind == "FUND_PLAN_TIER" and fp is None:
         raise StrategyError("按资金计划分档买入时必须填写资金计划")
+
+
+def valuation_needs(d: StrategyDefinition) -> list[str]:
+    """策略用到的估值数据：pe 市盈率、pb 市净率。"""
+    names = set()
+    for c in d.all_conditions():
+        names.add(c.indicator)
+        if isinstance(c.value, IndicatorRef):
+            names.add(c.value.indicator)
+    return sorted({REGISTRY[n].needs_valuation for n in names} - {None})
 
 
 def warnings(d: StrategyDefinition) -> list[str]:

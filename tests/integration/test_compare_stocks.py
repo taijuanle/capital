@@ -75,13 +75,13 @@ def test_explicit_symbols_keep_order(env):
     assert [r["market"] for r in out["rows"]] == ["US", "CN"]
 
 
-def test_cn_only_strategy_skips_us_stocks(env):
+def test_valuation_strategy_skips_stocks_without_valuation(env):
     cfg, repo, store = env
     out = compare_stocks(
-        ["AAPL", "600519.SH"], "tpl.valuation_low", START, END, None, cfg, repo, store
+        ["TSM", "600519.SH"], "tpl.valuation_low", START, END, None, cfg, repo, store
     )
     assert [r["symbol"] for r in out["rows"]] == ["600519.SH"]
-    assert len(out["skipped"]) == 1 and out["skipped"][0].startswith("苹果")
+    assert len(out["skipped"]) == 1 and out["skipped"][0].startswith("台积电")
 
 
 def test_unknown_symbol_rejected(env):
@@ -109,7 +109,7 @@ def test_strategies_on_one_stock(env):
 def test_strategies_skip_out_of_scope(env):
     cfg, repo, store = env
     out = compare_strategies(
-        "AAPL", ["tpl.valuation_low", "tpl.my_method"], START, END, None, cfg, repo, store
+        "TSM", ["tpl.valuation_low", "tpl.my_method"], START, END, None, cfg, repo, store
     )
     assert [r["strategy_id"] for r in out["rows"]] == ["tpl.my_method"]
     assert len(out["skipped"]) == 1 and "估值低位建仓" in out["skipped"][0]

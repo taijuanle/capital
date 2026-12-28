@@ -241,7 +241,7 @@ function Results({
           <RunComparisons
             key={run.run_id}
             run={run}
-            market={stock?.market}
+            stock={stock}
             hasFundPlan={!!r.fund_plan}
             paramDefs={paramDefs}
           />

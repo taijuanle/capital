@@ -35,7 +35,7 @@ class ExitVariant:
     id: str
     label: str
     patch: dict | None  # None 表示沿用原策略的卖出
-    markets: str = "ALL"
+    needs_valuation: bool = False
 
 
 _SCALE_OUT = [
@@ -74,7 +74,7 @@ EXIT_VARIANTS: dict[str, ExitVariant] = {
                     }
                 ]
             },
-            markets="CN",
+            needs_valuation=True,
         ),
         ExitVariant("hold", "一直不卖，拿到结束", {}),
     )
@@ -92,7 +92,7 @@ def without_sells(raw: dict) -> dict:
     return out
 
 
-def exit_variant_raw(raw: dict, v: ExitVariant, market: str) -> dict:
+def exit_variant_raw(raw: dict, v: ExitVariant) -> dict:
     """买入规则不变，卖出换成变体的规则。"""
     out = copy.deepcopy(raw)
     if v.patch is None:
@@ -100,8 +100,6 @@ def exit_variant_raw(raw: dict, v: ExitVariant, market: str) -> dict:
     for k in _SELL_KEYS:
         out.pop(k, None)
     out.update(copy.deepcopy(v.patch))
-    if v.markets == "CN":
-        out["market_scope"] = market
     return out
 
 

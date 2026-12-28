@@ -35,13 +35,17 @@
 | 字段 | 说明 |
 |---|---|
 | has_valuation | 有没有估值数据（A 股来自 BaoStock，美股来自 SEC 财报） |
-| valuation_from | 第一个有市盈率的交易日 |
+| valuation_from | 第一个有市盈率（大于 0）的交易日 |
+| valuation_latest_filed | 美股：估值用到的最近一份财报的公告日；A 股为空 |
 | valuation_note | 没有估值数据的原因（台积电、伯克希尔 B） |
-| last_filing | 美股最近一次财报公告日 |
+
+数据检查新增 `VALUATION_DIFF`（WARN）：最新交易日本地市盈率与核对源相差超过 10%，或一方没有值；`detail` 含 `pe`、`pe_verify`、`eps`、`eps_verify`、`eps_filed`、`diff`、`source`、`note`。
 
 `POST /api/data/update` 对有 `cik` 的美股在行情之后下载财报并重算估值；任务消息里写明“财报：最新公告 2026-11-03”或失败原因。
 
 ## 策略
+
+`GET /api/indicators` 的每项把 `markets` 换成 `needs_valuation`：`"pe"`、`"pb"` 或 `null`。`pb` 只有 A 股有，美股的规则里选不到。
 
 `GET /api/compare/exit-variants` 的每项把 `markets` 换成 `needs_valuation: bool`；前端按所选股票的 `has_valuation` 决定是否显示。
 

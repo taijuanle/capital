@@ -131,16 +131,8 @@ def test_errors(client):
 def test_templates_listed_with_market_scope(client):
     rows = {r["id"]: r for r in client.get("/api/strategies").json()}
     assert TEMPLATES <= set(rows)
-    assert rows["tpl.valuation_low"]["market_scope"] == "CN"
+    assert rows["tpl.valuation_low"]["market_scope"] == "ALL"
     assert rows["tpl.my_method"]["origin"] == "TEMPLATE"
-
-
-def test_valuation_template_on_us_stock_rejected(client):
-    r = client.post("/api/backtests", json={"symbol": "AAPL", "strategy_id": "tpl.valuation_low"})
-    assert r.status_code == 400
-    e = r.json()["error"]
-    assert e["code"] == "MARKET_SCOPE"
-    assert "按价格判断" in e["message"]
 
 
 def test_fund_plan_section(client):

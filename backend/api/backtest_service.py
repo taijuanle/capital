@@ -25,8 +25,14 @@ from backend.market.cn import CNRules
 from backend.market.us import USRules
 from backend.storage.runs import RunRecord, RunStore
 from backend.storage.serialize import build_result
-from backend.strategies.definition import StrategyDefinition, StrategyError, resolve, warnings
-from backend.strategies.indicators import REGISTRY
+from backend.strategies.definition import (
+    StrategyDefinition,
+    StrategyError,
+    resolve,
+    valuation_needs,
+    warnings,
+)
+from backend.strategies.indicators import VALUATION_FIELD, VALUATION_LABEL
 from backend.strategies.rule_strategy import RuleStrategy, fund_plan_of
 
 MARKET_NAME = {"CN": " A 股", "US": "美股"}
@@ -86,11 +92,28 @@ def engine_settings(
 
 
 def _scope_message(d) -> str:
-    market = MARKET_NAME[d.market_scope]
-    msg = f"策略“{d.name}”只适用于{market}"
-    if any(REGISTRY[c.indicator].markets == "CN" for c in d.all_conditions()):
-        msg += "：美股没有估值数据，请改用按价格判断的模板，例如“低位分批建仓”"
-    return msg
+    return f"策略“{d.name}”只适用于{MARKET_NAME[d.market_scope]}"
+
+
+def no_valuation_reason(stock: StockConfig, need: str = "pe") -> str:
+    """这只股票为什么没有某项估值数据。"""
+    label = VALUATION_LABEL[need]
+    if stock.valuation_note:
+        return f"{stock.name}没有估值数据：{stock.valuation_note}"
+    if need == "pb" and stock.market == "US":
+        return "美股只算市盈率，没有市净率数据"
+    return f"本地还没有{stock.name}的{label}数据，请先在数据页更新数据"
+
+
+def check_valuation(definition: StrategyDefinition, stock: StockConfig, data: SymbolData) -> None:
+    for need in valuation_needs(definition):
+        if not data.has_valuation(VALUATION_FIELD[need]):
+            raise ApiError(
+                400,
+                "NO_VALUATION",
+                f"策略“{definition.name}”用到{VALUATION_LABEL[need]}。"
+                f"{no_valuation_reason(stock, need)}。可以改用按价格判断的模板，例如“低位分批建仓”",
+            )
 
 
 @dataclass(frozen=True)
@@ -148,6 +171,7 @@ def prepare(
     definition = resolve_for(raw, req.params, stock)
 
     data = repo.load(req.symbol, stock.market)
+    check_valuation(definition, stock, data)
     start = req.start or date.fromisoformat(str(cfg.defaults.default_range["start"]))
     end = req.end or data.last_date
     if start > data.last_date or end < data.first_date:
@@ -171,6 +195,12 @@ def prepare(
         notes.append(f"本地没有基准 {bsym} 的数据，大盘过滤条件始终不满足")
     if stock.market == "CN" and start < TRANSFER_FEE_CURRENT_FROM:
         notes.append(TRANSFER_FEE_NOTE)
+    for need in valuation_needs(definition):
+        since = data.valuation_from(VALUATION_FIELD[need])
+        if since and since > start:
+            notes.append(
+                f"{stock.name}的{VALUATION_LABEL[need]}从 {since} 才有，此前估值类条件不成立"
+            )
     effective = BacktestRequest(req.symbol, req.strategy_id, start, end, req.params, cash)
     return Setup(effective, stock, data, raw, definition, benchmark, bsym, bmarket, tuple(notes))
 

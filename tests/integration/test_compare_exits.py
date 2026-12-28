@@ -49,14 +49,24 @@ def test_buys_identical_across_exit_rules(env):
     assert parent.kind == "COMPARE"
 
 
-def test_valuation_exit_skipped_for_us(env):
+def test_valuation_exit_skipped_without_valuation(env):
     cfg, repo, store = env
-    if not repo.has("AAPL", "US"):
-        pytest.skip("本地没有 AAPL 的数据")
-    req = BacktestRequest("AAPL", "tpl.my_method", date(2015, 1, 1))
+    if not repo.has("TSM", "US"):
+        pytest.skip("本地没有 TSM 的数据")
+    req = BacktestRequest("TSM", "tpl.my_method", date(2015, 1, 1))
     out = compare_exits(req, ["valuation_high", "fixed_30"], cfg, repo, None)
     assert [r["variant"] for r in out["rows"]] == ["fixed_30"]
-    assert out["skipped"]
+    assert out["skipped"] and "新台币" in out["skipped"][0]
+
+
+def test_valuation_exit_runs_for_us_with_valuation(env):
+    cfg, repo, store = env
+    if not repo.load("AAPL", "US").has_valuation("pe_ttm"):
+        pytest.skip("本地没有 AAPL 的估值数据")
+    req = BacktestRequest("AAPL", "tpl.my_method", date(2015, 1, 1))
+    out = compare_exits(req, ["valuation_high", "fixed_30"], cfg, repo, None)
+    assert [r["variant"] for r in out["rows"]] == ["valuation_high", "fixed_30"]
+    assert not out["skipped"]
 
 
 def test_tiers_comparison_uses_requested_tier_counts(env):

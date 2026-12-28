@@ -58,7 +58,10 @@ class TiersIn(_Base):
 
 @router.get("/exit-variants")
 def exit_variants():
-    return [{"id": v.id, "label": v.label, "markets": v.markets} for v in EXIT_VARIANTS.values()]
+    return [
+        {"id": v.id, "label": v.label, "needs_valuation": v.needs_valuation}
+        for v in EXIT_VARIANTS.values()
+    ]
 
 
 @router.post("/strategies")

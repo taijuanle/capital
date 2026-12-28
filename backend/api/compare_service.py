@@ -25,6 +25,7 @@ from backend.api.backtest_service import (
     Setup,
     execute,
     new_run_id,
+    no_valuation_reason,
     prepare,
     record_of,
     resolve_for,
@@ -77,7 +78,9 @@ def _item(
 
 
 # 这些错误只影响一行：记进 skipped，其余照常对比
-_ROW_ERRORS = {"MARKET_SCOPE", "NO_DATA", "NO_DATA_IN_RANGE"}
+_ROW_ERRORS = {"MARKET_SCOPE", "NO_VALUATION", "NO_DATA", "NO_DATA_IN_RANGE"}
+# 一只股票对多个策略时，只有“这个策略不适用于这只股票”的错误跳过这一行
+_STRATEGY_ROW_ERRORS = {"MARKET_SCOPE", "NO_VALUATION"}
 
 
 def compare_strategies(
@@ -100,7 +103,7 @@ def compare_strategies(
         try:
             s = prepare(BacktestRequest(symbol, sid, start, end, {}, initial_cash), cfg, repo)
         except ApiError as e:
-            if e.code != "MARKET_SCOPE":
+            if e.code not in _STRATEGY_ROW_ERRORS:
                 raise
             skipped.append(e.message)
             continue
@@ -212,13 +215,13 @@ def compare_exits(
     rows, skipped = [], []
     for vid in ids:
         v = EXIT_VARIANTS[vid]
-        if v.markets == "CN" and s.stock.market != "CN":
-            skipped.append(f"{v.label}：美股没有估值数据")
+        if v.needs_valuation and not s.data.has_valuation():
+            skipped.append(f"{v.label}：{no_valuation_reason(s.stock)}")
             continue
         if vid == "own" and not s.definition.sells:
             skipped.append(f"{v.label}：这个策略没有卖出规则，和“一直不卖”相同")
             continue
-        raw = exit_variant_raw(s.raw, v, s.stock.market)
+        raw = exit_variant_raw(s.raw, v)
         sv = s.with_definition(raw, resolve_for(raw, req.params, s.stock))
         run_id, result = _item(
             sv,

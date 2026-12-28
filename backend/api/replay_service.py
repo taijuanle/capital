@@ -24,6 +24,7 @@ from backend.api import strategy_source
 from backend.api.backtest_service import (
     BacktestRequest,
     build,
+    check_valuation,
     engine_settings,
     execute,
     prepare,
@@ -293,7 +294,7 @@ def create(
         raw = strategy_source.get_raw(compare_id)
     except KeyError as e:
         raise ApiError(404, "UNKNOWN_STRATEGY", f"没有策略 {compare_id}") from e
-    resolve_for(raw, None, stock)
+    check_valuation(resolve_for(raw, None, stock), stock, data)
 
     cash = initial_cash or cfg.defaults.initial_cash[stock.market]
     if cash <= 0:

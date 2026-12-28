@@ -29,6 +29,7 @@ SHORT = {
     "drop_in_days": {"days": 3},
     "benchmark_above_sma": {"n": 5},
     "pe_percentile": {"years": 1},
+    "pb_percentile": {"years": 1},
 }
 
 

@@ -185,6 +185,7 @@ def test_every_indicator_has_a_value_test():
         "drop_in_days",
         "benchmark_above_sma",
         "pe_percentile",  # test_pe_percentile.py
+        "pb_percentile",  # test_pe_percentile.py
         "profit_pct",
         "peak_profit_drawdown",
         "holding_days",

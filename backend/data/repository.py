@@ -14,6 +14,17 @@ import pandas as pd
 from backend.data.clean import CleanResult
 from backend.data.paths import CLEAN_DIR
 
+DATE_COLUMNS = (
+    "date",
+    "ex_date",
+    "downloaded_at",
+    "eps_period_end",
+    "eps_filed",
+    "period_start",
+    "period_end",
+    "filed",
+)
+
 
 def _readonly(a: np.ndarray) -> np.ndarray:
     a = np.asarray(a, dtype=float).copy()
@@ -48,6 +59,7 @@ class SymbolData:
         self._open_adj = _readonly(self._bars["open"].to_numpy(dtype=float) * f)
         self._actions = actions if actions is not None else pd.DataFrame()
         self._valuation = None
+        self._valuation_full = valuation if valuation is not None else pd.DataFrame()
         if valuation is not None and not valuation.empty:
             v = self._bars[["date"]].merge(valuation[["date", "pe_ttm", "pb_mrq"]], how="left")
             self._valuation = v.reset_index(drop=True)
@@ -75,6 +87,23 @@ class SymbolData:
                         out[i] = np.count_nonzero(sample <= v[i]) / len(sample)
             self._percentiles[key] = _readonly(out)
         return self._percentiles[key]
+
+    def valuation_from(self, field: str = "pe_ttm") -> date | None:
+        """第一个有有效（大于 0）估值的交易日；没有估值数据时为 None。"""
+        if self._valuation is None:
+            return None
+        ok = self._valuation[field].to_numpy(dtype=float) > 0
+        return self._dates[int(np.argmax(ok))] if ok.any() else None
+
+    def has_valuation(self, field: str = "pe_ttm") -> bool:
+        return self.valuation_from(field) is not None
+
+    def valuation_latest_filed(self) -> date | None:
+        """美股估值用到的最近一份财报的公告日；A 股没有这一项。"""
+        v = self._valuation_full
+        if "eps_filed" not in v or v["eps_filed"].isna().all():
+            return None
+        return max(v["eps_filed"].dropna())
 
     @property
     def dates(self) -> list[date]:
@@ -210,15 +239,29 @@ class Repository:
             tmp.replace(path)
         self._cache.pop(symbol, None)
 
+    def write_table(self, kind: str, market: str, symbol: str, df: pd.DataFrame) -> None:
+        """单独写一张表（美股的 fundamentals、valuation 在行情之后另算）。"""
+        path = self._path(kind, market, symbol)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        df.to_parquet(tmp, index=False)
+        tmp.replace(path)
+        self._cache.pop(symbol, None)
+
     def has(self, symbol: str, market: str) -> bool:
         return self._path("bars", market, symbol).exists()
+
+    def read_table(self, kind: str, market: str, symbol: str) -> pd.DataFrame:
+        """整张清洗表，没有时为空表。只给数据层重算用，回测要经过 load() 和 view_at()。"""
+        df = self._read(kind, market, symbol)
+        return df if df is not None else pd.DataFrame()
 
     def _read(self, kind: str, market: str, symbol: str) -> pd.DataFrame | None:
         path = self._path(kind, market, symbol)
         if not path.exists():
             return None
         df = pd.read_parquet(path)
-        for col in ("date", "ex_date", "downloaded_at"):
+        for col in DATE_COLUMNS:
             if col in df.columns:
                 df[col] = pd.to_datetime(df[col]).dt.date
         return df

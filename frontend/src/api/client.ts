@@ -16,11 +16,24 @@ export interface Stock {
   verify_note: string | null
   /** 未解释的 WARN 和 ERROR 条数 */
   issues: number
+  /** 有没有市盈率：A 股来自 BaoStock，美股由 SEC 财报算出 */
+  has_valuation: boolean
+  valuation_from: string | null
+  /** 美股：估值用到的最近一份财报的公告日 */
+  valuation_latest_filed: string | null
+  /** 没有估值数据的原因（台积电、伯克希尔 B） */
+  valuation_note: string | null
 }
 
 export interface DataCheck {
   date: string
-  check: "MISSING_DAY" | "OHLC_ORDER" | "ABNORMAL_JUMP" | "SOURCE_DIFF" | "DUPLICATE"
+  check:
+    | "MISSING_DAY"
+    | "OHLC_ORDER"
+    | "ABNORMAL_JUMP"
+    | "SOURCE_DIFF"
+    | "DUPLICATE"
+    | "VALUATION_DIFF"
   severity: "INFO" | "WARN" | "ERROR"
   detail: Record<string, unknown>
   explanation: string | null
@@ -104,7 +117,8 @@ export interface Indicator {
   label: string
   explanation: string
   params: IndicatorParam[]
-  markets: "ALL" | "CN"
+  /** 用到哪项估值数据：pe 市盈率（A 股和部分美股）、pb 市净率（只有 A 股） */
+  needs_valuation: "pe" | "pb" | null
   /** state 只有当天一个值，不能用上穿、下穿 */
   kind: "series" | "state"
   unit: string
@@ -393,8 +407,8 @@ export interface ReplayAccount {
 export interface ExitVariant {
   id: string
   label: string
-  /** "CN" 表示只有 A 股能用（需要估值数据） */
-  markets: "ALL" | "CN"
+  /** 需要估值数据：所选股票没有市盈率时不显示 */
+  needs_valuation: boolean
 }
 
 export interface RunListItem {

@@ -36,9 +36,17 @@ export function IndicatorPicker({
         </SelectTrigger>
         <SelectContent>
           {indicators.map((i) => (
-            <SelectItem key={i.name} value={i.name} disabled={i.markets === "CN" && market !== "CN"}>
+            <SelectItem
+              key={i.name}
+              value={i.name}
+              disabled={i.needs_valuation === "pb" && market === "US"}
+            >
               {i.label}
-              {i.markets === "CN" && <span className="text-muted-foreground">（仅 A 股）</span>}
+              {i.needs_valuation && (
+                <span className="text-muted-foreground">
+                  {i.needs_valuation === "pb" ? "（仅 A 股）" : "（需要估值数据）"}
+                </span>
+              )}
             </SelectItem>
           ))}
         </SelectContent>

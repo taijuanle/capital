@@ -230,6 +230,42 @@ def check_source_diff(
     return out
 
 
+PE_TOL = 0.10  # 与核对源的市盈率相差超过 10% 记一条（research.md R5）
+
+
+def check_valuation(
+    symbol: str, valuation: pd.DataFrame | None, reference: dict | None, source: str
+) -> list[CheckResult]:
+    """美股最后一个交易日的市盈率与核对源当前的滚动市盈率比较。
+
+    核对源只给当前值，只能核对最新一天；历史值由手算样例核对（spec SC-004）。
+    """
+    if valuation is None or valuation.empty or not reference:
+        return []
+    last = valuation.iloc[-1]
+    ours = float(last["pe_ttm"]) if pd.notna(last["pe_ttm"]) else None
+    ref = reference.get("trailingPE")
+    ref = float(ref) if isinstance(ref, int | float) and ref > 0 else None
+    if ours is None and ref is None:
+        return []
+    detail = {
+        "source": source,
+        "pe": None if ours is None else round(ours, 4),
+        "pe_verify": None if ref is None else round(ref, 4),
+        "eps": None if pd.isna(last["eps_ttm"]) else round(float(last["eps_ttm"]), 4),
+        "eps_verify": reference.get("trailingEps"),
+        "eps_filed": None if pd.isna(last["eps_filed"]) else str(last["eps_filed"]),
+    }
+    if ours is None or ref is None:
+        detail["note"] = "本地没有市盈率，核对源有" if ours is None else "本地有市盈率，核对源没有"
+        return [CheckResult(symbol, "VALUATION_DIFF", last["date"], WARN, detail)]
+    diff = abs(ours / ref - 1)
+    detail["diff"] = round(diff, 6)
+    if diff <= PE_TOL:
+        return []
+    return [CheckResult(symbol, "VALUATION_DIFF", last["date"], WARN, detail)]
+
+
 def load_notes(path: Path = NOTES_PATH) -> list[dict]:
     if not path.exists():
         return []
@@ -264,6 +300,9 @@ def run_checks(
     verify_source: str = "",
     notes: list[dict] | None = None,
     limit_rules: Sequence[LimitRule] = (),
+    valuation: pd.DataFrame | None = None,
+    valuation_ref: dict | None = None,
+    valuation_source: str = "",
 ) -> list[CheckResult]:
     results = (
         check_duplicates(symbol, bars)
@@ -271,6 +310,7 @@ def run_checks(
         + check_missing_days(symbol, bars, sessions)
         + check_jumps(symbol, bars, board, limit_rules)
         + check_source_diff(symbol, bars, verify, verify_source)
+        + check_valuation(symbol, valuation, valuation_ref, valuation_source)
     )
     results.sort(key=lambda r: (r.date, r.check))
     return explain(results, load_notes() if notes is None else notes)

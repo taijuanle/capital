@@ -112,7 +112,7 @@ def list_indicators():
             "label": s.label,
             "explanation": s.description,
             "params": [asdict(p) for p in s.params],
-            "markets": s.markets,
+            "needs_valuation": s.needs_valuation,
             "kind": s.kind,
             "unit": s.unit,
         }

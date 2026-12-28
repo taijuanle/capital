@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -17,9 +18,11 @@ import pandas as pd
 
 from backend.config import AppConfig, StockConfig, get_config
 from backend.data.clean import CleanResult, build_cn, build_us, raw_bar_dates, validate_bars
+from backend.data.fundamentals import daily_valuation, parse_companyfacts
 from backend.data.raw_store import RawStore
 from backend.data.repository import Repository
 from backend.data.sources.baostock_source import BaostockSource
+from backend.data.sources.sec_source import SecSource
 from backend.data.sources.yfinance_source import YfinanceSource
 
 SOURCES = {"baostock": BaostockSource, "yfinance": YfinanceSource}
@@ -140,6 +143,65 @@ def update_symbol(
     }
 
 
+FACTS_KIND = "companyfacts"
+
+
+def rebuild_valuation(
+    stock: StockConfig, source_name: str, raw: RawStore, repo: Repository
+) -> dict:
+    """用最近一次下载的财报重算财报表和每日估值。"""
+    files = raw.list_json(source_name, stock.symbol, FACTS_KIND)
+    if not files:
+        raise FileNotFoundError(f"{stock.symbol} 没有下载过财报")
+    downloaded_at, path = files[-1]
+    filings = parse_companyfacts(json.loads(path.read_bytes()), downloaded_at)
+    bars = repo.read_table("bars", stock.market, stock.symbol)
+    actions = repo.read_table("actions", stock.market, stock.symbol)
+    valuation = daily_valuation(bars, actions, filings)
+    repo.write_table("fundamentals", stock.market, stock.symbol, filings)
+    repo.write_table("valuation", stock.market, stock.symbol, valuation)
+    ok = valuation[valuation["pe_ttm"] > 0]
+    return {
+        "downloaded_at": downloaded_at,
+        "latest_filed": max(filings["filed"]),
+        "valuation_from": ok["date"].iloc[0] if len(ok) else None,
+    }
+
+
+def update_fundamentals(
+    stock: StockConfig, cfg: AppConfig, raw: RawStore, repo: Repository, now: datetime, source=None
+) -> dict | None:
+    """有 cik 的美股：下载财报（同一天已下载过就复用）并重算估值。没有 cik 时返回 None。
+
+    下载失败时用以前下载的财报重算，结果里的 error 写明原因；从没下载过时抛出。
+    """
+    if not stock.cik or not repo.has(stock.symbol, stock.market):
+        return None
+    source_name = cfg.universe.sources[stock.market].fundamentals or "sec"
+    today = now.date()
+    error = None
+    have = raw.list_json(source_name, stock.symbol, FACTS_KIND)
+    if not have or have[-1][0] != today:
+        source = source or SecSource(cfg.universe.sec_user_agent)
+        try:
+            data = source.companyfacts(stock.cik)
+            raw.save_bytes(data, source_name, today, stock.symbol, FACTS_KIND)
+        except Exception as e:
+            if not have:
+                raise RuntimeError(f"财报下载失败：{e}") from e
+            error = f"财报下载失败，沿用 {have[-1][0]} 下载的财报：{e}"
+    result = rebuild_valuation(stock, source_name, raw, repo)
+    result["error"] = error
+    return result
+
+
+def fundamentals_text(f: dict | None) -> str:
+    if f is None:
+        return ""
+    text = f"财报：最新公告 {f['latest_filed']}"
+    return f"{f['error']}；{text}" if f.get("error") else text
+
+
 def update(symbols: list[str] | None = None, now: datetime | None = None) -> list[dict]:
     cfg = get_config()
     raw, repo = RawStore(), Repository()
@@ -150,9 +212,16 @@ def update(symbols: list[str] | None = None, now: datetime | None = None) -> lis
     out = []
     for stock in targets:
         try:
-            out.append(update_symbol(stock, cfg, raw, repo, now))
+            r = update_symbol(stock, cfg, raw, repo, now)
         except Exception as e:  # 单只失败不影响其他股票
-            out.append({"symbol": stock.symbol, "status": "FAILED", "error": str(e)})
+            r = {"symbol": stock.symbol, "status": "FAILED", "error": str(e)}
+        try:
+            f = update_fundamentals(stock, cfg, raw, repo, now)
+            if f is not None:
+                r["fundamentals"] = fundamentals_text(f)
+        except Exception as e:
+            r["fundamentals"] = str(e)
+        out.append(r)
     return out
 
 

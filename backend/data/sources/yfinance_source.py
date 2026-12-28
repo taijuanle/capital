@@ -33,6 +33,10 @@ class YfinanceSource:
         splits = as_text(ticker.splits.reset_index())
         return RawBundle(self.name, symbol, {"bars": bars, "splits": splits})
 
+    def info(self, symbol: str) -> dict:
+        """Yahoo 当前的公司信息，含 trailingPE、trailingEps；只用来核对美股估值。"""
+        return dict(yf.Ticker(symbol).info or {})
+
     def list_date(self, symbol: str) -> date | None:
         meta = yf.Ticker(symbol).history_metadata or {}
         ts = meta.get("firstTradeDate")

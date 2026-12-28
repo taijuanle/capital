@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -23,7 +24,8 @@ from backend.data.checks import run_checks, status_of
 from backend.data.raw_store import RawStore
 from backend.data.repository import Repository
 from backend.data.sources.akshare_source import AkshareSinaSource, AkshareSinaUSSource
-from backend.data.update import update_symbol
+from backend.data.sources.yfinance_source import YfinanceSource
+from backend.data.update import fundamentals_text, update_fundamentals, update_symbol
 from backend.market.calendar import sessions_in_range
 from backend.storage.checks import CheckStore
 
@@ -50,6 +52,20 @@ def fetch_verify(
     return df, bundle.source
 
 
+VALUATION_REF_SOURCE, VALUATION_REF_KIND = "yfinance", "info"
+
+
+def fetch_valuation_ref(stock: StockConfig, raw: RawStore, today: date, source=None) -> dict:
+    """核对美股估值用的 Yahoo 公司信息。同一天已下载过就直接读，原样保存。"""
+    have = raw.list_json(VALUATION_REF_SOURCE, stock.symbol, VALUATION_REF_KIND)
+    if have and have[-1][0] == today:
+        return json.loads(have[-1][1].read_bytes())
+    info = (source or YfinanceSource()).info(stock.symbol)
+    data = json.dumps(info, ensure_ascii=False, default=str).encode("utf-8")
+    raw.save_bytes(data, VALUATION_REF_SOURCE, today, stock.symbol, VALUATION_REF_KIND)
+    return info
+
+
 def check_symbol(
     stock: StockConfig,
     cfg: AppConfig,
@@ -73,6 +89,15 @@ def check_symbol(
         except Exception as e:  # 校验源失败只记下来，不影响主数据
             vname = verify_source(stock).name
             note = f"校验源下载失败：{e}"
+    valuation, ref = None, None
+    if stock.cik and data.has_valuation():
+        valuation = repo.read_table("valuation", stock.market, stock.symbol)
+        if verify:
+            try:
+                ref = fetch_valuation_ref(stock, raw, now.date())
+            except Exception as e:  # 核对源失败只记一条说明，不影响估值
+                text = f"市盈率核对源下载失败：{e}"
+                note = f"{note}；{text}" if note else text
     checks = run_checks(
         stock.symbol,
         stock.board,
@@ -81,6 +106,9 @@ def check_symbol(
         vdf,
         vname or "",
         limit_rules=cfg.markets[stock.market].limit_pct,
+        valuation=valuation,
+        valuation_ref=ref,
+        valuation_source=VALUATION_REF_SOURCE,
     )
     results = [r.to_dict() for r in checks]
     store.replace(stock.symbol, results, now, vname, note)
@@ -143,6 +171,12 @@ def _run(job: Job, cfg: AppConfig, repo: Repository, raw: RawStore, store: Check
                     head = UPDATE_TEXT[u["status"]]
             except Exception as e:  # 单只失败不影响其他股票
                 head = f"更新失败：{e}"
+            try:
+                fundamentals = fundamentals_text(update_fundamentals(stock, cfg, raw, repo, now))
+            except Exception as e:  # 财报失败只影响估值
+                fundamentals = str(e)
+            if fundamentals:
+                head = f"{head}，{fundamentals}"
             try:
                 tail = _summary(check_symbol(stock, cfg, repo, raw, store, now))
             except Exception as e:

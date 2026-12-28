@@ -26,6 +26,7 @@ const CHECK_TEXT: Record<DataCheck["check"], string> = {
   ABNORMAL_JUMP: "异常跳变",
   SOURCE_DIFF: "两个来源不一致",
   DUPLICATE: "重复日期",
+  VALUATION_DIFF: "市盈率与核对源不一致",
 }
 
 const SEVERITY_TEXT: Record<DataCheck["severity"], string> = {
@@ -47,6 +48,28 @@ function StatusBadge({ stock }: { stock: Stock }) {
   return <Badge variant="secondary">正常</Badge>
 }
 
+/** 市盈率从哪天开始有；美股另写最近一份财报；没有时写原因 */
+function ValuationCell({ stock: s }: { stock: Stock }) {
+  if (s.role === "BENCHMARK") return <span className="text-muted-foreground">—</span>
+  if (s.has_valuation) {
+    return (
+      <span className="text-xs">
+        <span className="num">{s.valuation_from}</span> 起
+        {s.valuation_latest_filed && (
+          <span className="block text-muted-foreground">
+            最近财报 <span className="num">{s.valuation_latest_filed}</span>
+          </span>
+        )}
+      </span>
+    )
+  }
+  return (
+    <span className="text-xs text-muted-foreground" title={s.valuation_note ?? undefined}>
+      {s.valuation_note ? `没有：${s.valuation_note}` : s.last_date ? "还没有，点更新下载财报" : "—"}
+    </span>
+  )
+}
+
 function detailText(c: DataCheck): string {
   const d = c.detail as Record<string, string | number | undefined>
   const span = d.days && Number(d.days) > 1 ? `共 ${d.days} 天，到 ${d.to}；` : ""
@@ -62,6 +85,12 @@ function detailText(c: DataCheck): string {
       )
     case "OHLC_ORDER":
       return d.note ? String(d.note) : `开 ${d.open} 高 ${d.high} 低 ${d.low} 收 ${d.close}`
+    case "VALUATION_DIFF":
+      return (
+        (d.note ? `${d.note}；` : `相差 ${pct(Number(d.diff), 1)}；`) +
+        `本地 ${d.pe ?? "—"}（四季每股收益 ${d.eps ?? "—"}，财报 ${d.eps_filed ?? "—"}），` +
+        `${sourceText(String(d.source))} ${d.pe_verify ?? "—"}（${d.eps_verify ?? "—"}）`
+      )
     default:
       return d.note ? String(d.note) : ""
   }
@@ -229,6 +258,7 @@ export function DataPage() {
       ),
     },
     { title: "来源", cell: (s) => <span className="whitespace-nowrap">{sourceText(s.source)}</span> },
+    { title: "市盈率", cell: (s) => <ValuationCell stock={s} />, className: "max-w-[260px]" },
     { title: "最近下载", cell: (s) => <span className="num">{s.updated_at ?? "—"}</span> },
     { title: "状态", cell: (s) => <StatusBadge stock={s} /> },
     {

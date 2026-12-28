@@ -62,14 +62,16 @@ def test_tier_count_must_match_weights():
         save(raw)
 
 
-def test_pe_percentile_needs_cn_scope():
+def test_valuation_rules_save_for_any_market_except_pb_on_us():
     raw = copy.deepcopy(get_raw("tpl.valuation_low"))
     raw["name"] = "估值"
     raw["market_scope"] = "ALL"
-    with pytest.raises(StrategyError, match="只适用于 A 股"):
-        save(raw, confirm_no_exit=True)
-    raw["market_scope"] = "CN"
     save(raw, confirm_no_exit=True)
+    raw["name"] = "市净率"
+    raw["market_scope"] = "US"
+    raw["entry"]["all"][0]["indicator"] = "pb_percentile"
+    with pytest.raises(StrategyError, match="美股没有市净率"):
+        save(raw, confirm_no_exit=True)
 
 
 def test_param_default_out_of_range_rejected():

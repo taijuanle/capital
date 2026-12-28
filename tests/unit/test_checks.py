@@ -11,6 +11,7 @@ from backend.data.checks import (
     check_missing_days,
     check_ohlc,
     check_source_diff,
+    check_valuation,
     explain,
     run_checks,
     status_of,
@@ -234,3 +235,32 @@ def test_status_rules():
     assert status_of([ok, {"severity": "WARN", "explanation": None}]) == "CHECK"
     assert status_of([ok, {"severity": "ERROR", "explanation": "x"}]) == "UNAVAILABLE"
     assert status_of([{"severity": "INFO", "explanation": None}]) == "OK"
+
+
+def _val(pe, eps=1.0):
+    return pd.DataFrame(
+        {
+            "date": [D0, D0 + timedelta(days=1)],
+            "pe_ttm": [30.0, pe],
+            "eps_ttm": [eps, eps],
+            "eps_filed": [date(2023, 11, 3)] * 2,
+        }
+    )
+
+
+def test_valuation_close_to_reference_passes():
+    assert check_valuation("AAPL", _val(30.0), {"trailingPE": 31.5, "trailingEps": 6.0}, "yf") == []
+
+
+def test_valuation_far_from_reference_warns_on_last_day():
+    (r,) = check_valuation("AAPL", _val(30.0), {"trailingPE": 40.0, "trailingEps": 6.0}, "yf")
+    assert (r.check, r.severity, r.date) == ("VALUATION_DIFF", "WARN", D0 + timedelta(days=1))
+    assert r.detail["diff"] == 0.25 and r.detail["pe_verify"] == 40.0
+    assert r.detail["eps_filed"] == "2023-11-03"
+
+
+def test_valuation_missing_on_one_side_warns():
+    (r,) = check_valuation("AAPL", _val(float("nan"), -1.0), {"trailingPE": 40.0}, "yf")
+    assert r.detail["note"] == "本地没有市盈率，核对源有"
+    assert check_valuation("AAPL", _val(float("nan"), -1.0), {"trailingEps": -1.0}, "yf") == []
+    assert check_valuation("AAPL", _val(30.0), None, "yf") == []

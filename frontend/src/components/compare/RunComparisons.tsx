@@ -1,7 +1,14 @@
 import { useState, type ReactNode } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 
-import { api, type CompareRequest, type CompareResult, type ParamDef, type Run } from "@/api/client"
+import {
+  api,
+  type CompareRequest,
+  type CompareResult,
+  type ParamDef,
+  type Run,
+  type Stock,
+} from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -56,17 +63,19 @@ function Section({
 /** 回测结果下方的对比：同样的买入换卖出规则；同一个策略换资金档数；参数网格 */
 export function RunComparisons({
   run,
-  market,
+  stock,
   hasFundPlan,
   paramDefs,
 }: {
   run: Run
-  market: "CN" | "US" | undefined
+  stock: Stock | undefined
   hasFundPlan: boolean
   paramDefs: Record<string, ParamDef> | undefined
 }) {
   const variants = useQuery({ queryKey: ["exit-variants"], queryFn: api.exitVariants })
-  const usable = (variants.data ?? []).filter((v) => v.markets === "ALL" || v.markets === market)
+  const hasValuation = stock?.has_valuation ?? false
+  const usable = (variants.data ?? []).filter((v) => hasValuation || !v.needs_valuation)
+  const hidden = (variants.data ?? []).filter((v) => !usable.includes(v))
   const [unchecked, setUnchecked] = useState<Set<string>>(new Set())
   const chosen = usable.filter((v) => !unchecked.has(v.id)).map((v) => v.id)
 
@@ -114,9 +123,12 @@ export function RunComparisons({
               ))}
             </div>
           )}
-          {market === "US" && (variants.data ?? []).length > usable.length && (
+          {stock && hidden.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              “估值回到高位再卖”需要市盈率数据，美股没有，所以不在列表里。
+              {hidden.map((v) => `“${v.label.split("：")[0]}”`).join("、")}需要市盈率数据，
+              {stock.valuation_note
+                ? `${stock.name}没有：${stock.valuation_note}。`
+                : `本地还没有${stock.name}的估值数据，可以先在数据页更新。`}
             </p>
           )}
         </Section>

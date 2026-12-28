@@ -16,8 +16,9 @@
 | period_end | 期间结束日 |
 | period_kind | `Q`（约 90 天）或 `FY`（约 365 天）；其他长度（如半年、九个月累计）丢弃 |
 | eps_diluted | 摊薄每股收益（美元），按申报当时的股本口径 |
+| concept | 取自哪一项：`EarningsPerShareDiluted`，没有时为 `EarningsPerShareBasicAndDiluted` |
 | filed | 公告日期 |
-| form | 报表类型：10-Q、10-K、10-K/A 等 |
+| form | 报表类型：只保留 10- 开头的（10-Q、10-K、10-K/A 等） |
 | accn | SEC 的申报编号，用来追溯原文 |
 | source / downloaded_at | `sec`、下载日期 |
 
@@ -41,6 +42,7 @@
 - 拆股换算：值 ÷ （公告日之后、d 及以前各次拆股比例之积）。
 - 第四季度 = 年报全年 − 同财年前三季（三季都已公告且都在年报期间内时才计算）。
 - 最近四季首尾跨度 350–380 天，否则无值。
+- 最近一季期末距 d 超过 200 天时无值。
 
 ## 股票配置（扩展）
 

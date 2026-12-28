@@ -45,7 +45,8 @@ class IndicatorSpec:
     description: str
     params: tuple[ParamSpec, ...]
     fn: Callable[..., np.ndarray]
-    markets: Literal["ALL", "CN"] = "ALL"
+    # 用到哪项估值数据：pe 市盈率、pb 市净率；所选股票没有这项数据时不能运行
+    needs_valuation: Literal["pe", "pb"] | None = None
     # series：返回截至 today 的整段序列，可用于上穿、下穿；state：只有当天一个值
     kind: Literal["series", "state"] = "series"
     unit: str = ""
@@ -53,12 +54,14 @@ class IndicatorSpec:
 
 
 REGISTRY: dict[str, IndicatorSpec] = {}
+VALUATION_FIELD = {"pe": "pe_ttm", "pb": "pb_mrq"}
+VALUATION_LABEL = {"pe": "市盈率", "pb": "市净率"}
 
 
-def indicator(name, label, description, params=(), *, markets="ALL", kind="series", unit=""):
+def indicator(name, label, description, params=(), *, needs_valuation=None, kind="series", unit=""):
     def wrap(fn):
         REGISTRY[name] = IndicatorSpec(
-            name, label, description, tuple(params), fn, markets, kind, unit
+            name, label, description, tuple(params), fn, needs_valuation, kind, unit
         )
         return fn
 
@@ -238,7 +241,7 @@ def _benchmark_above_sma(inp, n):
     return np.where(idx >= 0, above[np.maximum(idx, 0)], NAN)
 
 
-# ---- 估值类（只有 A 股有数据） ----
+# ---- 估值类（A 股来自 BaoStock；美股市盈率由 SEC 财报算出，没有市净率） ----
 
 PE_MIN_SAMPLES = 250
 
@@ -249,12 +252,26 @@ PE_MIN_SAMPLES = 250
     "今天的市盈率（TTM）在近 N 年里排在什么位置，0.2 表示比近 N 年 80% 的日子都便宜；"
     "亏损（市盈率为负）的日子不参与统计，有效数据不足 250 天时无值",
     [ParamSpec("years", "回看年数", "float", 5, 1, 20)],
-    markets="CN",
+    needs_valuation="pe",
     unit="%",
 )
 def _pe_percentile(inp, years):
     h = inp.history
     return h.valuation_percentile("pe_ttm", _years_to_days(years), PE_MIN_SAMPLES)
+
+
+@indicator(
+    "pb_percentile",
+    "市净率历史分位",
+    "今天的市净率（最近一期）在近 N 年里排在什么位置，0.2 表示比近 N 年 80% 的日子都便宜；"
+    "净资产为负的日子不参与统计，有效数据不足 250 天时无值。只有 A 股有市净率",
+    [ParamSpec("years", "回看年数", "float", 5, 1, 20)],
+    needs_valuation="pb",
+    unit="%",
+)
+def _pb_percentile(inp, years):
+    h = inp.history
+    return h.valuation_percentile("pb_mrq", _years_to_days(years), PE_MIN_SAMPLES)
 
 
 # ---- 账户类（只有当天一个值） ----

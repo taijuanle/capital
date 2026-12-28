@@ -1,4 +1,4 @@
-"""市盈率历史分位（research.md R10）：只统计正值、含当天、样本不足 250 天无值、只用 A 股。"""
+"""市盈率、市净率历史分位（research.md R10）：只统计正值、含当天、样本不足 250 天无值。"""
 
 from datetime import date, timedelta
 
@@ -74,16 +74,30 @@ def test_no_valuation_data_is_nan():
     assert np.isnan(pct(data, 299))
 
 
-def test_strategy_using_pe_percentile_must_be_cn_only():
-    raw = {
+def test_pb_percentile_ranks_pb_not_pe():
+    data = make([float(i + 1) for i in range(250)])
+    data._valuation["pb_mrq"] = [float(250 - i) for i in range(250)]  # 市净率越来越低
+    view = data.view_at(data.dates[249])
+    pb = float(compute("pb_percentile", IndicatorInput(view), {"years": 5})[-1])
+    assert pb == pytest.approx(1 / 250)
+    assert pct(data, 249) == 1.0
+
+
+def _raw(indicator: str, scope: str) -> dict:
+    return {
         "id": "user.pe",
         "name": "估值",
         "origin": "USER",
-        "market_scope": "ALL",
-        "entry": {"indicator": "pe_percentile", "op": "<=", "value": 0.2},
+        "market_scope": scope,
+        "entry": {"indicator": indicator, "op": "<=", "value": 0.2},
         "sizing": {"kind": "TARGET_PERCENT", "value": 1},
     }
-    with pytest.raises(StrategyError, match="只适用于 A 股"):
-        resolve(raw)
-    raw["market_scope"] = "CN"
-    assert resolve(raw).market_scope == "CN"
+
+
+def test_valuation_indicators_limited_by_data_not_market():
+    """市盈率分位不再限定 A 股（能不能运行看所选股票有没有估值数据）；市净率美股没有。"""
+    assert resolve(_raw("pe_percentile", "ALL")).market_scope == "ALL"
+    assert resolve(_raw("pe_percentile", "US")).market_scope == "US"
+    assert resolve(_raw("pb_percentile", "ALL")).market_scope == "ALL"
+    with pytest.raises(StrategyError, match="美股没有市净率"):
+        resolve(_raw("pb_percentile", "US"))

@@ -39,13 +39,14 @@ def list_stocks(
     checks, runs = store.all(), store.runs()
     for s in cfg.universe.all_symbols():
         has = repo.has(s.symbol, s.market)
-        first = last = updated = source = None
+        first = last = updated = source = val_from = val_filed = None
         if has:
             data = repo.load(s.symbol, s.market)
             bars = data.view_at(data.last_date).bars(1)
             first, last = data.first_date, data.last_date
             updated = bars["downloaded_at"].iloc[-1]
             source = str(bars["source"].iloc[-1])
+            val_from, val_filed = data.valuation_from(), data.valuation_latest_filed()
         results = checks.get(s.symbol, [])
         run = runs.get(s.symbol, {})
         out.append(
@@ -67,6 +68,10 @@ def list_stocks(
                     r["severity"] == ERROR or (r["severity"] == WARN and not r["explanation"])
                     for r in results
                 ),
+                has_valuation=val_from is not None,
+                valuation_from=val_from,
+                valuation_latest_filed=val_filed,
+                valuation_note=s.valuation_note,
             )
         )
     return out
